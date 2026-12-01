@@ -159,3 +159,8 @@ IA de programação (Claude Code), com a decisão semântica sempre revisada por
 
 - Brick Schema: <https://brickschema.org> · release 1.3.0: <https://github.com/BrickSchema/Brick/releases/tag/v1.3.0>
 - QUDT, unidades: <https://qudt.org>
+
+## Licença
+
+[MIT](LICENSE) © 2026 João Cavalcanti. Pode usar e adaptar, mantendo o aviso de autoria. O material é fornecido como
+está, sem garantia: é didático e não substitui projeto ou comissionamento de um sistema real.
