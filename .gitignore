@@ -1,0 +1,4 @@
+# ontologia oficial baixada pelo demo.py (nao versionar copia de terceiros)
+exemplo/Brick.ttl
+__pycache__/
+*.pyc

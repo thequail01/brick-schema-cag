@@ -1,0 +1,85 @@
+@prefix brick: <https://brickschema.org/schema/Brick#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix unit:  <http://qudt.org/vocab/unit/> .
+@prefix ext:   <urn:exemplo:ext#> .
+@prefix ex:    <urn:shopping-exemplo#> .
+
+# Exemplo SINTETICO de uma central de agua gelada (CAG). Nenhum dado real.
+# Classes conferidas contra o Brick 1.3.0 oficial (ver demo.py --validar).
+
+# Extensao propria para o que o Brick 1.3 nao tem: sempre subclasse de uma
+# classe oficial e sempre fora do namespace brick:
+ext:Saturated_Suction_Temperature_Sensor rdfs:subClassOf brick:Temperature_Sensor ;
+    rdfs:label "Temperatura de saturacao na succao" .
+ext:Saturated_Condensing_Temperature_Sensor rdfs:subClassOf brick:Temperature_Sensor ;
+    rdfs:label "Temperatura de saturacao na condensacao" .
+
+# Locais
+ex:Shopping a brick:Building ;
+    rdfs:label "Shopping Exemplo" ;
+    brick:hasPart ex:Casa_de_Maquinas, ex:Cobertura ;
+    brick:hasPoint ex:Shopping.OAT, ex:Shopping.OAH .
+ex:Casa_de_Maquinas a brick:Mechanical_Room ;
+    brick:isLocationOf ex:CH-01, ex:CH-02, ex:BAG-01, ex:BAG-02, ex:BAC-01, ex:MED-CH-02 .
+ex:Cobertura a brick:Rooftop ;
+    brick:isLocationOf ex:TR-01 .
+
+# Sistemas
+ex:CAG a brick:Chilled_Water_System ;
+    rdfs:label "Central de agua gelada" ;
+    brick:hasPart ex:CH-01, ex:CH-02, ex:BAG-01, ex:BAG-02 ;
+    brick:hasPoint ex:CAG.TAG_SUP, ex:CAG.TAG_RET, ex:CAG.VAZAO, ex:CAG.DP, ex:CAG.SP_TAG .
+ex:SAC a brick:Condenser_Water_System ;
+    rdfs:label "Agua de condensacao" ;
+    brick:hasPart ex:TR-01, ex:BAC-01 .
+
+# Equipamentos e quem alimenta quem
+ex:BAG-01 a brick:Chilled_Water_Pump ; brick:feeds ex:CH-01 ;
+    brick:hasPoint ex:BAG-01.STATUS, ex:BAG-01.FREQ .
+ex:BAG-02 a brick:Chilled_Water_Pump ; brick:feeds ex:CH-02 ;
+    brick:hasPoint ex:BAG-02.STATUS .
+ex:CH-01 a brick:Chiller ; brick:feeds ex:TR-01 ;
+    brick:hasPoint ex:CH-01.LCHWT, ex:CH-01.ECHWT, ex:CH-01.LCWT, ex:CH-01.ECWT,
+        ex:CH-01.KW, ex:CH-01.STATUS, ex:CH-01.ALM, ex:CH-01.SST, ex:CH-01.SCT .
+ex:CH-02 a brick:Chiller ; brick:feeds ex:TR-01 ;
+    brick:hasPoint ex:CH-02.LCHWT, ex:CH-02.ECHWT, ex:CH-02.STATUS .
+ex:TR-01 a brick:Cooling_Tower ; brick:feeds ex:BAC-01 ;
+    brick:hasPoint ex:TR-01.STATUS, ex:TR-01.FREQ .
+ex:BAC-01 a brick:Condenser_Water_Pump ; brick:feeds ex:CH-01, ex:CH-02 ;
+    brick:hasPoint ex:BAC-01.STATUS .
+
+# Medidor dedicado: o kW do CH-02 e ponto do MEDIDOR, nao do chiller.
+# Quem procura so os pontos do chiller nao acha a potencia dele.
+ex:MED-CH-02 a brick:Electrical_Meter ;
+    rdfs:label "Medidor dedicado do CH-02" ;
+    brick:meters ex:CH-02 ;
+    brick:hasPoint ex:MED-CH-02.KW .
+
+# Pontos (folhas): classe, unidade e endereco no BMS. O valor NAO mora aqui:
+# o endereco diz onde buscar a serie; o banco de series guarda os numeros.
+ex:CH-01.LCHWT a brick:Leaving_Chilled_Water_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/N2-1.CH-01.LCHWT" .
+ex:CH-01.ECHWT a brick:Entering_Chilled_Water_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/N2-1.CH-01.ECHWT" .
+ex:CH-01.LCWT  a brick:Leaving_Condenser_Water_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/N2-1.CH-01.LCWT" .
+ex:CH-01.ECWT  a brick:Entering_Condenser_Water_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/N2-1.CH-01.ECWT" .
+ex:CH-01.KW    a brick:Electric_Power_Sensor ; brick:hasUnit unit:KiloW ; ext:fqr "SHOPEX:NAE-01/N2-1.CH-01.KW" .
+ex:CH-01.STATUS a brick:Run_Status ; ext:fqr "SHOPEX:NAE-01/N2-1.CH-01.STATUS" .
+ex:CH-01.ALM   a brick:Alarm ; ext:fqr "SHOPEX:NAE-01/N2-1.CH-01.ALM" .
+ex:CH-01.SST   a ext:Saturated_Suction_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/N2-1.CH-01.SST" .
+ex:CH-01.SCT   a ext:Saturated_Condensing_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/N2-1.CH-01.SCT" .
+ex:CH-02.LCHWT a brick:Leaving_Chilled_Water_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/N2-2.CH-02.LCHWT" .
+ex:CH-02.ECHWT a brick:Entering_Chilled_Water_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/N2-2.CH-02.ECHWT" .
+ex:CH-02.STATUS a brick:Run_Status ; ext:fqr "SHOPEX:NAE-01/N2-2.CH-02.STATUS" .
+ex:MED-CH-02.KW a brick:Electric_Power_Sensor ; brick:hasUnit unit:KiloW ; ext:fqr "SHOPEX:NAE-01/FC-4.MED-CH-02.KW" .
+ex:BAG-01.STATUS a brick:Run_Status ; ext:fqr "SHOPEX:NAE-01/FC-1.BAG-01.STATUS" .
+ex:BAG-01.FREQ a brick:Frequency_Sensor ; brick:hasUnit unit:HZ ; ext:fqr "SHOPEX:NAE-01/FC-1.BAG-01.FREQ" .
+ex:BAG-02.STATUS a brick:Run_Status ; ext:fqr "SHOPEX:NAE-01/FC-1.BAG-02.STATUS" .
+ex:BAC-01.STATUS a brick:Run_Status ; ext:fqr "SHOPEX:NAE-01/FC-1.BAC-01.STATUS" .
+ex:TR-01.STATUS a brick:Run_Status ; ext:fqr "SHOPEX:NAE-01/FC-2.TR-01.STATUS" .
+ex:TR-01.FREQ  a brick:Frequency_Sensor ; brick:hasUnit unit:HZ ; ext:fqr "SHOPEX:NAE-01/FC-2.TR-01.FREQ" .
+ex:CAG.TAG_SUP a brick:Chilled_Water_Supply_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/FC-1.CAG.TAG_SUP" .
+ex:CAG.TAG_RET a brick:Chilled_Water_Return_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/FC-1.CAG.TAG_RET" .
+ex:CAG.VAZAO   a brick:Chilled_Water_Flow_Sensor ; brick:hasUnit unit:M3-PER-HR ; ext:fqr "SHOPEX:NAE-01/FC-1.CAG.VAZAO" .
+ex:CAG.DP      a brick:Chilled_Water_Differential_Pressure_Sensor ; brick:hasUnit unit:BAR ; ext:fqr "SHOPEX:NAE-01/FC-1.CAG.DP" .
+ex:CAG.SP_TAG  a brick:Supply_Chilled_Water_Temperature_Setpoint ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/FC-1.CAG.SP_TAG" .
+ex:Shopping.OAT a brick:Outside_Air_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/FC-3.OAT" .
+ex:Shopping.OAH a brick:Outside_Air_Humidity_Sensor ; brick:hasUnit unit:PERCENT_RH ; ext:fqr "SHOPEX:NAE-01/FC-3.OAH" .

@@ -1,0 +1,1236 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Brick Schema em grafo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light;
+  --bg:#E9EEF0;--panel:#F7F9FA;--band:#DCE4E7;--node:#FFFFFF;
+  --ink:#10303A;--ink-2:#3E5A64;--ink-3:#687F87;--rule:#B7C5CA;--edge:#7C939B;
+  --loc:#3E5A64;--sys:#177A6E;--eq:#1D5FA8;
+  --t-temp:#C25B12;--t-sp:#A57A00;--t-sta:#177A55;--t-alm:#BF3526;--t-pow:#7B45B8;--t-mea:#1D6FB8;--t-oth:#687F87;
+  --cls:#6A3EC2;--cls-soft:#EEE7FB;--feed:#1D6FB8;--hit:#E0A100;
+  --sans:"Barlow","Segoe UI","Helvetica Neue",Arial,sans-serif;
+  --cond:"Barlow Semi Condensed","Arial Narrow","Segoe UI",Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Mono",Consolas,"Liberation Mono",monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  color-scheme:dark;
+  --bg:#0B1F27;--panel:#112B35;--band:#0F2832;--node:#173A46;
+  --ink:#E6EFF2;--ink-2:#ACC1C8;--ink-3:#7F99A2;--rule:#2B4A55;--edge:#5F7C86;
+  --loc:#9DB0B7;--sys:#4FC6B4;--eq:#6DB3F2;
+  --t-temp:#F59A55;--t-sp:#EDC454;--t-sta:#4FC692;--t-alm:#FF8272;--t-pow:#BE96F2;--t-mea:#6DB3F2;--t-oth:#9DB0B7;
+  --cls:#BBA2F6;--cls-soft:#2B2A4D;--feed:#6DB3F2;--hit:#FFC845;
+}}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0B1F27;--panel:#112B35;--band:#0F2832;--node:#173A46;
+  --ink:#E6EFF2;--ink-2:#ACC1C8;--ink-3:#7F99A2;--rule:#2B4A55;--edge:#5F7C86;
+  --loc:#9DB0B7;--sys:#4FC6B4;--eq:#6DB3F2;
+  --t-temp:#F59A55;--t-sp:#EDC454;--t-sta:#4FC692;--t-alm:#FF8272;--t-pow:#BE96F2;--t-mea:#6DB3F2;--t-oth:#9DB0B7;
+  --cls:#BBA2F6;--cls-soft:#2B2A4D;--feed:#6DB3F2;--hit:#FFC845;
+}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.45;-webkit-text-size-adjust:100%}
+button,input,textarea,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:4px}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 360px;grid-template-rows:auto minmax(0,1fr);height:100vh;
+  padding:calc(env(safe-area-inset-top,0px) + 12px) 14px calc(env(safe-area-inset-bottom,0px) + 12px);gap:10px 14px}
+
+/* topo */
+.top{grid-column:1 / -1;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 20px}
+.top h1{margin:0;font-family:var(--cond);font-size:22px;line-height:1.15;font-weight:700}
+.top p{margin:2px 0 0;color:var(--ink-2);font-size:13px;max-width:70ch}
+.tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border:1px solid var(--rule);border-radius:8px;background:var(--panel);cursor:pointer;font-weight:500;font-size:13px}
+.btn:hover{border-color:var(--ink-3)}
+.btn[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.file{position:relative;overflow:hidden}
+.btn.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+
+/* palco */
+.stage{position:relative;min-height:420px;background:var(--band);border-radius:12px;overflow:hidden}
+#g{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#g.panning{cursor:grabbing}
+.legend{position:absolute;left:10px;bottom:10px;display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:9px;
+  background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--rule);font-size:12px;color:var(--ink-2);max-width:calc(100% - 20px)}
+.legend.tree .row:nth-child(n+2){display:none}
+.legend .row{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+.legend .k{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.legend svg{display:block;flex:none}
+.hint{position:absolute;right:10px;top:10px;font-size:12px;color:var(--ink-3);background:color-mix(in srgb,var(--panel) 88%,transparent);padding:4px 9px;border-radius:7px}
+.err{position:absolute;left:50%;top:12px;transform:translateX(-50%);max-width:80%;padding:7px 12px;border-radius:8px;background:var(--t-alm);color:#fff;font-size:13px;font-weight:500}
+.err[hidden]{display:none}
+
+/* grafo */
+#g text{font-family:var(--cond);pointer-events:none}
+.e{stroke:var(--edge);stroke-width:1.3;fill:none}
+.e.part{stroke-width:1.8}
+.e.point{stroke-width:1;opacity:.85}
+.e.feeds{stroke:var(--feed);stroke-width:1.8;marker-end:url(#arrF)}
+.e.loc{stroke-dasharray:2 4;stroke-width:1.5}
+.e.meters{stroke:var(--t-pow);stroke-width:1.6;stroke-dasharray:6 3}
+.e.type{stroke:var(--cls);stroke-dasharray:5 4;opacity:.7}
+.e.sub{stroke:var(--cls);stroke-width:1.6;marker-end:url(#arrC)}
+.e.other{stroke-dasharray:1 3}
+.n{cursor:pointer}
+.n circle,.n rect{stroke-width:2}
+.n.location circle{fill:var(--node);stroke:var(--loc);stroke-width:3}
+.n.system circle{fill:var(--sys);stroke:var(--sys)}
+.n.equipment circle{fill:var(--node);stroke:var(--eq);stroke-width:2.6}
+.n.point circle{stroke:var(--node);stroke-width:1.5}
+.n.class rect{fill:var(--cls-soft);stroke:var(--cls);stroke-width:1.3}
+.n .lab{font-size:12.5px;font-weight:600;fill:var(--ink)}
+.n.system .lab{font-size:13px}
+.n.point .lab{font-size:10.5px;font-weight:600;fill:var(--ink-2)}
+.n .val{font-size:10px;font-weight:500;fill:var(--ink-3)}
+.n.class .lab{font-size:10.5px;font-weight:600;fill:var(--cls)}
+.n .halo{fill:none;stroke:transparent;stroke-width:3}
+.n.sel .halo{stroke:var(--ink)}
+.n.hit .halo{stroke:var(--hit);stroke-width:3.5}
+.el{font-size:10px;font-weight:600;fill:var(--ink);paint-order:stroke;stroke:var(--band);stroke-width:4px;stroke-linejoin:round}
+#world.dim .n:not(.on){opacity:.18}
+#world.dim .e:not(.on){opacity:.08}
+#world.dim .e.on{opacity:1}
+
+/* painel */
+.side{background:var(--panel);border:1px solid var(--rule);border-radius:12px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.tabs{display:flex;border-bottom:1px solid var(--rule);flex:none}
+.tab{flex:1;padding:9px 6px 8px;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:transparent;cursor:pointer;font-family:var(--cond);font-size:14.5px;font-weight:600;color:var(--ink-3)}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ink)}
+.pane{padding:12px 14px 16px;overflow:auto;min-height:0;flex:1}
+.pane[hidden]{display:none}
+.pane h2{margin:2px 0 4px;font-family:var(--cond);font-size:21px;line-height:1.15}
+.pane h3{margin:14px 0 4px;font-size:12px;font-weight:600;color:var(--ink-3)}
+.pane p{margin:0 0 8px}
+.lead{color:var(--ink-2)}
+.uri{font-family:var(--mono);font-size:11.5px;color:var(--ink-2);overflow-wrap:anywhere}
+.kind{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--ink-2)}
+.chain{display:flex;flex-direction:column;gap:2px;margin:2px 0 0;padding:0;list-style:none}
+.chain li{font-family:var(--mono);font-size:11.5px;color:var(--ink-2);padding-left:calc(var(--d) * 10px)}
+.chain li:first-child{color:var(--cls);font-weight:600}
+.chain li::before{content:"↳ ";color:var(--ink-3)}
+.chain li:first-child::before{content:""}
+.rels{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+.rel{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:baseline;width:100%;text-align:left;padding:4px 8px;border:1px solid var(--rule);border-radius:7px;background:transparent;cursor:pointer;font-size:13px}
+.rel:hover{border-color:var(--ink-3)}
+.rel .p{font-size:11.5px;color:var(--ink-3);white-space:nowrap}
+.attrs{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0;font-size:13px}
+.attrs dt{color:var(--ink-3);font-size:12px}
+.attrs dd{margin:0;overflow-wrap:anywhere}
+.attrs dd code{font-family:var(--mono);font-size:11.5px}
+.note{font-size:12px;color:var(--ink-3);line-height:1.4}
+.valbig{font-family:var(--cond);font-size:26px;font-weight:700;line-height:1}
+.valbig small{font-size:13px;color:var(--ink-3);font-weight:500;margin-left:6px}
+pre.ttl{margin:4px 0 0;padding:8px 10px;background:var(--bg);border:1px solid var(--rule);border-radius:8px;font-family:var(--mono);font-size:11.5px;line-height:1.5;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.src{font-family:var(--mono);font-size:11.5px;line-height:1.55;margin:0;padding:0;list-style:none;counter-reset:ln}
+.src li{display:grid;grid-template-columns:30px 1fr;white-space:pre-wrap;overflow-wrap:anywhere}
+.src li::before{counter-increment:ln;content:counter(ln);color:var(--ink-3);text-align:right;padding-right:8px;opacity:.7}
+.src li.hl{background:color-mix(in srgb,var(--hit) 22%,transparent)}
+.src li .c{color:var(--ink-3);font-style:italic}
+.paste textarea{width:100%;min-height:180px;padding:8px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);font-family:var(--mono);font-size:11.5px;line-height:1.45;resize:vertical}
+.row2{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.qsel{width:100%;padding:6px 8px;border:1px solid var(--rule);border-radius:8px;background:var(--bg)}
+.q textarea{width:100%;min-height:150px;margin-top:6px;padding:8px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);font-family:var(--mono);font-size:11.5px;line-height:1.45;resize:vertical}
+.res{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}
+.res th{text-align:left;font-size:11.5px;color:var(--ink-3);font-weight:600;border-bottom:1px solid var(--rule);padding:4px 6px}
+.res td{border-bottom:1px solid var(--rule);padding:4px 6px;font-family:var(--mono);font-size:11.5px;overflow-wrap:anywhere}
+.res tr{cursor:pointer}
+.res tr:hover td{background:var(--bg)}
+.qmsg{font-size:12.5px;margin-top:6px;color:var(--ink-2)}
+.qmsg.bad{color:var(--t-alm);font-weight:500}
+.steps{margin:0 0 10px;padding-left:18px}
+.steps li{margin-bottom:6px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:-1px;margin-right:4px}
+
+@media (max-width:980px){
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 62vh auto;height:auto;min-height:100vh}
+  .side{max-height:none}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div>
+      <h1>Brick Schema em grafo: como o TTL de uma CAG se liga</h1>
+      <p>Cada círculo é uma entidade do TTL, cada linha uma relação Brick. As folhas são os pontos: guardam classe, unidade e FQR, e o valor vem do banco de séries.</p>
+    </div>
+    <div class="tools">
+      <button class="btn" id="bClasses" aria-pressed="false" title="Mostrar a taxonomia de classes Brick ligada às instâncias">Ver por classe</button>
+      <button class="btn" id="bShake" title="Rodar de novo a simulação de forças">Reorganizar</button>
+      <button class="btn" id="bFit" title="Enquadrar o grafo inteiro">Enquadrar</button>
+      <label class="btn file" title="Carregar um arquivo .ttl do seu computador">Abrir .ttl<input type="file" id="fTTL" accept=".ttl,.txt,text/turtle"></label>
+    </div>
+  </header>
+
+  <section class="stage" aria-label="Grafo">
+    <svg id="g" role="img" aria-label="Grafo das entidades e relações do TTL">
+      <defs>
+        <marker id="arrF" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" style="fill:var(--feed)"/></marker>
+        <marker id="arrC" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" style="fill:var(--cls)"/></marker>
+      </defs>
+      <g id="world"><g id="gE"></g><g id="gEL"></g><g id="gN"></g></g>
+    </svg>
+    <div class="hint" id="hint">Arraste para mover, role para zoom, clique num círculo</div>
+    <div class="err" id="err" role="alert" hidden></div>
+    <div class="legend" aria-label="Legenda">
+      <div class="row">
+        <span class="k"><svg width="16" height="16"><circle cx="8" cy="8" r="6" fill="var(--node)" stroke="var(--loc)" stroke-width="2.5"/></svg>Local</span>
+        <span class="k"><svg width="16" height="16"><circle cx="8" cy="8" r="6.5" fill="var(--sys)"/></svg>Sistema</span>
+        <span class="k"><svg width="16" height="16"><circle cx="8" cy="8" r="6" fill="var(--node)" stroke="var(--eq)" stroke-width="2.4"/></svg>Equipamento</span>
+        <span class="k"><svg width="16" height="16"><circle cx="8" cy="8" r="4" fill="var(--t-temp)"/></svg>Ponto (folha)</span>
+        <span class="k" id="lgCls" hidden><svg width="18" height="14"><rect x="1" y="2" width="16" height="10" rx="3" fill="var(--cls-soft)" stroke="var(--cls)"/></svg>Classe Brick</span>
+      </div>
+      <div class="row">
+        <span class="k"><span class="sw" style="background:var(--t-temp)"></span>temperatura</span>
+        <span class="k"><span class="sw" style="background:var(--t-sp)"></span>setpoint</span>
+        <span class="k"><span class="sw" style="background:var(--t-sta)"></span>status</span>
+        <span class="k"><span class="sw" style="background:var(--t-alm)"></span>alarme</span>
+        <span class="k"><span class="sw" style="background:var(--t-pow)"></span>potência</span>
+        <span class="k"><span class="sw" style="background:var(--t-mea)"></span>vazão, pressão, frequência, umidade</span>
+      </div>
+      <div class="row">
+        <span class="k"><svg width="26" height="8"><line x1="1" y1="4" x2="25" y2="4" stroke="var(--edge)" stroke-width="1.8"/></svg>tem parte</span>
+        <span class="k"><svg width="26" height="8"><line x1="1" y1="4" x2="19" y2="4" stroke="var(--feed)" stroke-width="1.8"/><path d="M18,1 L25,4 L18,7z" fill="var(--feed)"/></svg>alimenta</span>
+        <span class="k"><svg width="26" height="8"><line x1="1" y1="4" x2="25" y2="4" stroke="var(--edge)" stroke-width="1"/></svg>tem ponto</span>
+        <span class="k"><svg width="26" height="8"><line x1="1" y1="4" x2="25" y2="4" stroke="var(--edge)" stroke-width="1.5" stroke-dasharray="2 4"/></svg>fica em</span>
+        <span class="k"><svg width="26" height="8"><line x1="1" y1="4" x2="25" y2="4" stroke="var(--t-pow)" stroke-width="1.6" stroke-dasharray="6 3"/></svg>mede</span>
+        <span class="k" id="lgTypeX" hidden></span><span class="k" id="lgType" hidden><svg width="26" height="8"><line x1="1" y1="4" x2="25" y2="4" stroke="var(--cls)" stroke-dasharray="5 4"/></svg>é um(a)</span>
+      </div>
+    </div>
+  </section>
+
+  <aside class="side" aria-label="Painel">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="t-node" aria-selected="true" aria-controls="p-node">Nó</button>
+      <button class="tab" role="tab" id="t-ttl" aria-selected="false" aria-controls="p-ttl">TTL</button>
+      <button class="tab" role="tab" id="t-q" aria-selected="false" aria-controls="p-q">Consulta</button>
+    </div>
+    <div class="pane" id="p-node" role="tabpanel"></div>
+    <div class="pane" id="p-ttl" role="tabpanel" hidden>
+      <p class="note" id="ttlInfo"></p>
+      <div class="row2"><button class="btn" id="bPaste">Colar outro TTL</button><button class="btn" id="bSample">Voltar ao exemplo</button></div>
+      <div class="paste" id="pasteBox" hidden>
+        <h3>Cole aqui um TTL Brick</h3>
+        <textarea id="pasteTxt" spellcheck="false" placeholder="@prefix brick: <https://brickschema.org/schema/Brick#> ."></textarea>
+        <div class="row2"><button class="btn" id="bApply">Desenhar este TTL</button></div>
+        <p class="note">O texto é lido só neste navegador. Nada é enviado para fora.</p>
+      </div>
+      <h3>Arquivo</h3>
+      <ol class="src" id="src"></ol>
+    </div>
+    <div class="pane q" id="p-q" role="tabpanel" hidden>
+      <p class="lead">É assim que as rotinas de métricas e de monitoramento acham os pontos: perguntam pela classe, não pelo nome.</p>
+      <select class="qsel" id="qsel" aria-label="Consultas prontas"></select>
+      <p class="note" id="qdesc"></p>
+      <textarea id="qtxt" spellcheck="false" aria-label="Consulta"></textarea>
+      <div class="row2"><button class="btn" id="bRun">Rodar consulta</button><button class="btn" id="bClearQ">Limpar destaque</button></div>
+      <div class="qmsg" id="qmsg"></div>
+      <div id="qres"></div>
+      <p class="note" style="margin-top:12px">Motor simplificado: padrões de tripla, <code>a</code>, caminhos com <code>/</code>, <code>*</code> e <code>+</code>. Não tem FILTER nem OPTIONAL. A hierarquia de classes do Brick aqui é um recorte da 1.3.</p>
+    </div>
+  </aside>
+</div>
+
+<script id="sample" type="text/plain">@prefix brick: <https://brickschema.org/schema/Brick#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix unit:  <http://qudt.org/vocab/unit/> .
+@prefix ext:   <urn:exemplo:ext#> .
+@prefix ex:    <urn:shopping-exemplo#> .
+
+# Exemplo SINTETICO de uma central de agua gelada (CAG). Nenhum dado real.
+# Classes conferidas contra o Brick 1.3.0 oficial (ver demo.py --validar).
+
+# Extensao propria para o que o Brick 1.3 nao tem: sempre subclasse de uma
+# classe oficial e sempre fora do namespace brick:
+ext:Saturated_Suction_Temperature_Sensor rdfs:subClassOf brick:Temperature_Sensor ;
+    rdfs:label "Temperatura de saturacao na succao" .
+ext:Saturated_Condensing_Temperature_Sensor rdfs:subClassOf brick:Temperature_Sensor ;
+    rdfs:label "Temperatura de saturacao na condensacao" .
+
+# Locais
+ex:Shopping a brick:Building ;
+    rdfs:label "Shopping Exemplo" ;
+    brick:hasPart ex:Casa_de_Maquinas, ex:Cobertura ;
+    brick:hasPoint ex:Shopping.OAT, ex:Shopping.OAH .
+ex:Casa_de_Maquinas a brick:Mechanical_Room ;
+    brick:isLocationOf ex:CH-01, ex:CH-02, ex:BAG-01, ex:BAG-02, ex:BAC-01, ex:MED-CH-02 .
+ex:Cobertura a brick:Rooftop ;
+    brick:isLocationOf ex:TR-01 .
+
+# Sistemas
+ex:CAG a brick:Chilled_Water_System ;
+    rdfs:label "Central de agua gelada" ;
+    brick:hasPart ex:CH-01, ex:CH-02, ex:BAG-01, ex:BAG-02 ;
+    brick:hasPoint ex:CAG.TAG_SUP, ex:CAG.TAG_RET, ex:CAG.VAZAO, ex:CAG.DP, ex:CAG.SP_TAG .
+ex:SAC a brick:Condenser_Water_System ;
+    rdfs:label "Agua de condensacao" ;
+    brick:hasPart ex:TR-01, ex:BAC-01 .
+
+# Equipamentos e quem alimenta quem
+ex:BAG-01 a brick:Chilled_Water_Pump ; brick:feeds ex:CH-01 ;
+    brick:hasPoint ex:BAG-01.STATUS, ex:BAG-01.FREQ .
+ex:BAG-02 a brick:Chilled_Water_Pump ; brick:feeds ex:CH-02 ;
+    brick:hasPoint ex:BAG-02.STATUS .
+ex:CH-01 a brick:Chiller ; brick:feeds ex:TR-01 ;
+    brick:hasPoint ex:CH-01.LCHWT, ex:CH-01.ECHWT, ex:CH-01.LCWT, ex:CH-01.ECWT,
+        ex:CH-01.KW, ex:CH-01.STATUS, ex:CH-01.ALM, ex:CH-01.SST, ex:CH-01.SCT .
+ex:CH-02 a brick:Chiller ; brick:feeds ex:TR-01 ;
+    brick:hasPoint ex:CH-02.LCHWT, ex:CH-02.ECHWT, ex:CH-02.STATUS .
+ex:TR-01 a brick:Cooling_Tower ; brick:feeds ex:BAC-01 ;
+    brick:hasPoint ex:TR-01.STATUS, ex:TR-01.FREQ .
+ex:BAC-01 a brick:Condenser_Water_Pump ; brick:feeds ex:CH-01, ex:CH-02 ;
+    brick:hasPoint ex:BAC-01.STATUS .
+
+# Medidor dedicado: o kW do CH-02 e ponto do MEDIDOR, nao do chiller.
+# Quem procura so os pontos do chiller nao acha a potencia dele.
+ex:MED-CH-02 a brick:Electrical_Meter ;
+    rdfs:label "Medidor dedicado do CH-02" ;
+    brick:meters ex:CH-02 ;
+    brick:hasPoint ex:MED-CH-02.KW .
+
+# Pontos (folhas): classe, unidade e endereco no BMS. O valor NAO mora aqui:
+# o endereco diz onde buscar a serie; o banco de series guarda os numeros.
+ex:CH-01.LCHWT a brick:Leaving_Chilled_Water_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/N2-1.CH-01.LCHWT" .
+ex:CH-01.ECHWT a brick:Entering_Chilled_Water_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/N2-1.CH-01.ECHWT" .
+ex:CH-01.LCWT  a brick:Leaving_Condenser_Water_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/N2-1.CH-01.LCWT" .
+ex:CH-01.ECWT  a brick:Entering_Condenser_Water_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/N2-1.CH-01.ECWT" .
+ex:CH-01.KW    a brick:Electric_Power_Sensor ; brick:hasUnit unit:KiloW ; ext:fqr "SHOPEX:NAE-01/N2-1.CH-01.KW" .
+ex:CH-01.STATUS a brick:Run_Status ; ext:fqr "SHOPEX:NAE-01/N2-1.CH-01.STATUS" .
+ex:CH-01.ALM   a brick:Alarm ; ext:fqr "SHOPEX:NAE-01/N2-1.CH-01.ALM" .
+ex:CH-01.SST   a ext:Saturated_Suction_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/N2-1.CH-01.SST" .
+ex:CH-01.SCT   a ext:Saturated_Condensing_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/N2-1.CH-01.SCT" .
+ex:CH-02.LCHWT a brick:Leaving_Chilled_Water_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/N2-2.CH-02.LCHWT" .
+ex:CH-02.ECHWT a brick:Entering_Chilled_Water_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/N2-2.CH-02.ECHWT" .
+ex:CH-02.STATUS a brick:Run_Status ; ext:fqr "SHOPEX:NAE-01/N2-2.CH-02.STATUS" .
+ex:MED-CH-02.KW a brick:Electric_Power_Sensor ; brick:hasUnit unit:KiloW ; ext:fqr "SHOPEX:NAE-01/FC-4.MED-CH-02.KW" .
+ex:BAG-01.STATUS a brick:Run_Status ; ext:fqr "SHOPEX:NAE-01/FC-1.BAG-01.STATUS" .
+ex:BAG-01.FREQ a brick:Frequency_Sensor ; brick:hasUnit unit:HZ ; ext:fqr "SHOPEX:NAE-01/FC-1.BAG-01.FREQ" .
+ex:BAG-02.STATUS a brick:Run_Status ; ext:fqr "SHOPEX:NAE-01/FC-1.BAG-02.STATUS" .
+ex:BAC-01.STATUS a brick:Run_Status ; ext:fqr "SHOPEX:NAE-01/FC-1.BAC-01.STATUS" .
+ex:TR-01.STATUS a brick:Run_Status ; ext:fqr "SHOPEX:NAE-01/FC-2.TR-01.STATUS" .
+ex:TR-01.FREQ  a brick:Frequency_Sensor ; brick:hasUnit unit:HZ ; ext:fqr "SHOPEX:NAE-01/FC-2.TR-01.FREQ" .
+ex:CAG.TAG_SUP a brick:Chilled_Water_Supply_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/FC-1.CAG.TAG_SUP" .
+ex:CAG.TAG_RET a brick:Chilled_Water_Return_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/FC-1.CAG.TAG_RET" .
+ex:CAG.VAZAO   a brick:Chilled_Water_Flow_Sensor ; brick:hasUnit unit:M3-PER-HR ; ext:fqr "SHOPEX:NAE-01/FC-1.CAG.VAZAO" .
+ex:CAG.DP      a brick:Chilled_Water_Differential_Pressure_Sensor ; brick:hasUnit unit:BAR ; ext:fqr "SHOPEX:NAE-01/FC-1.CAG.DP" .
+ex:CAG.SP_TAG  a brick:Supply_Chilled_Water_Temperature_Setpoint ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/FC-1.CAG.SP_TAG" .
+ex:Shopping.OAT a brick:Outside_Air_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/FC-3.OAT" .
+ex:Shopping.OAH a brick:Outside_Air_Humidity_Sensor ; brick:hasUnit unit:PERCENT_RH ; ext:fqr "SHOPEX:NAE-01/FC-3.OAH" .
+</script>
+
+<script>
+(function(){
+"use strict";
+
+/* ===================== VOCABULÁRIO ===================== */
+var NS={
+  rdf:"http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+  rdfs:"http://www.w3.org/2000/01/rdf-schema#",
+  brick:"https://brickschema.org/schema/Brick#",
+  unit:"http://qudt.org/vocab/unit/",
+  ref:"https://brickschema.org/schema/Brick/ref#",
+  owl:"http://www.w3.org/2002/07/owl#",
+  xsd:"http://www.w3.org/2001/XMLSchema#"
+};
+var RDF_TYPE=NS.rdf+"type",SUBCLASS=NS.rdfs+"subClassOf",LABEL=NS.rdfs+"label",B=NS.brick;
+
+/* recorte da hierarquia do Brick 1.3: filho -> pai */
+var HIER={
+ Point:null,Sensor:"Point",Setpoint:"Point",Status:"Point",Alarm:"Point",Command:"Point",Parameter:"Point",
+ Temperature_Sensor:"Sensor",Water_Temperature_Sensor:"Temperature_Sensor",Air_Temperature_Sensor:"Temperature_Sensor",
+ Chilled_Water_Temperature_Sensor:"Water_Temperature_Sensor",
+ Leaving_Chilled_Water_Temperature_Sensor:"Chilled_Water_Temperature_Sensor",
+ Entering_Chilled_Water_Temperature_Sensor:"Chilled_Water_Temperature_Sensor",
+ Chilled_Water_Supply_Temperature_Sensor:"Chilled_Water_Temperature_Sensor",
+ Chilled_Water_Return_Temperature_Sensor:"Chilled_Water_Temperature_Sensor",
+ Condenser_Water_Temperature_Sensor:"Water_Temperature_Sensor",
+ Leaving_Condenser_Water_Temperature_Sensor:"Condenser_Water_Temperature_Sensor",
+ Entering_Condenser_Water_Temperature_Sensor:"Condenser_Water_Temperature_Sensor",
+ Outside_Air_Temperature_Sensor:"Air_Temperature_Sensor",
+ Humidity_Sensor:"Sensor",Outside_Air_Humidity_Sensor:"Humidity_Sensor",
+ Power_Sensor:"Sensor",Electric_Power_Sensor:"Power_Sensor",
+ Flow_Sensor:"Sensor",Water_Flow_Sensor:"Flow_Sensor",Chilled_Water_Flow_Sensor:"Water_Flow_Sensor",
+ Pressure_Sensor:"Sensor",Differential_Pressure_Sensor:"Pressure_Sensor",Chilled_Water_Differential_Pressure_Sensor:"Differential_Pressure_Sensor",
+ Frequency_Sensor:"Sensor",Speed_Sensor:"Sensor",Energy_Sensor:"Sensor",Current_Sensor:"Sensor",
+ Temperature_Setpoint:"Setpoint",Water_Temperature_Setpoint:"Temperature_Setpoint",
+ Chilled_Water_Temperature_Setpoint:"Water_Temperature_Setpoint",Supply_Chilled_Water_Temperature_Setpoint:"Chilled_Water_Temperature_Setpoint",
+ On_Off_Status:"Status",Run_Status:"Status",Fault_Status:"Status",Mode_Status:"Status",
+ Equipment:null,HVAC_Equipment:"Equipment",Chiller:"HVAC_Equipment",Cooling_Tower:"HVAC_Equipment",
+ Pump:"HVAC_Equipment",Meter:"Equipment",Electrical_Meter:"Meter",Water_Pump:"Pump",Chilled_Water_Pump:"Water_Pump",Condenser_Water_Pump:"Water_Pump",
+ Location:null,Building:"Location",Site:"Location",Floor:"Location",Space:"Location",Room:"Space",
+ Mechanical_Room:"Room",Rooftop:"Floor",Zone:"Location",
+ Collection:null,System:"Collection",Loop:"Collection",
+ Heating_Ventilation_Air_Conditioning_System:"System",Water_System:"Heating_Ventilation_Air_Conditioning_System",
+ Chilled_Water_System:"Water_System",Condenser_Water_System:"Water_System"
+};
+var SCHEMA_TRIPLES=[];
+Object.keys(HIER).forEach(function(k){if(HIER[k])SCHEMA_TRIPLES.push([B+k,SUBCLASS,B+HIER[k]]);});
+
+/* relações normalizadas: predicado -> [tipo de aresta, invertida?] */
+var REL={hasPart:["part",0],isPartOf:["part",1],feeds:["feeds",0],isFedBy:["feeds",1],
+  hasPoint:["point",0],isPointOf:["point",1],meters:["meters",0],isMeteredBy:["meters",1],hasLocation:["loc",1],isLocationOf:["loc",0]};
+var REL_PT={part:"tem parte",meters:"mede",feeds:"alimenta",point:"tem ponto",loc:"é local de",type:"é um(a)",sub:"é subclasse de",other:""};
+var REL_PT_INV={part:"é parte de",meters:"é medido por",feeds:"é alimentado por",point:"é ponto de",loc:"fica em",type:"tem instância",sub:"tem subclasse",other:""};
+
+/* valores ilustrativos para o exemplo (no sistema real vêm do banco de séries) */
+var SAMPLE_VALUES={
+ "CH-01.LCHWT":"6,8","CH-01.ECHWT":"11,9","CH-01.LCWT":"34,6","CH-01.ECWT":"29,8","CH-01.KW":"312","CH-01.STATUS":"ligado",
+ "CH-01.ALM":"normal","CH-01.SST":"4,1","CH-01.SCT":"36,2","CH-02.LCHWT":"7,1","CH-02.ECHWT":"12,2","MED-CH-02.KW":"298",
+ "CH-02.STATUS":"ligado","BAG-01.STATUS":"ligado","BAG-01.FREQ":"52,0","BAG-02.STATUS":"ligado","BAC-01.STATUS":"ligado",
+ "TR-01.STATUS":"ligado","TR-01.FREQ":"44,5","CAG.TAG_SUP":"6,9","CAG.TAG_RET":"12,0","CAG.VAZAO":"412","CAG.DP":"1,8",
+ "CAG.SP_TAG":"7,0","Shopping.OAT":"29,4","Shopping.OAH":"68"
+};
+var UNIT_PT={DEG_C:"°C",KiloW:"kW",HZ:"Hz","M3-PER-HR":"m³/h",BAR:"bar",PERCENT_RH:"%UR",PERCENT:"%",KiloW_HR:"kWh",PSI:"psi",DEG_F:"°F"};
+
+/* ===================== TOKENIZADOR (Turtle e consultas) ===================== */
+var KW={a:1,"true":1,"false":1,PREFIX:1,BASE:1,SELECT:1,WHERE:1,DISTINCT:1};
+function tokenize(src){
+  var out=[],i=0,n=src.length,line=1,c,m;
+  function err(msg){var e=new Error(msg+" (linha "+line+")");throw e;}
+  while(i<n){
+    c=src[i];
+    if(c==="\n"){line++;i++;continue;}
+    if(c===" "||c==="\t"||c==="\r"){i++;continue;}
+    if(c==="#"){while(i<n&&src[i]!=="\n")i++;continue;}
+    if(c==="<"){
+      var j=src.indexOf(">",i);if(j<0)err("IRI sem fechar");
+      out.push({k:"iri",v:src.slice(i+1,j),line:line});i=j+1;continue;
+    }
+    if(c==='"'||c==="'"){
+      var q=c,long=src.substr(i,3)===q+q+q,startLine=line,buf="";
+      i+=long?3:1;
+      while(true){
+        if(i>=n)err("texto sem fechar");
+        var ch=src[i];
+        if(ch==="\\"){var nx=src[i+1];buf+=nx==="n"?"\n":nx==="t"?"\t":nx;i+=2;continue;}
+        if(long){if(src.substr(i,3)===q+q+q){i+=3;break;}}
+        else if(ch===q){i++;break;}
+        else if(ch==="\n")err("quebra de linha dentro de texto");
+        if(ch==="\n")line++;
+        buf+=ch;i++;
+      }
+      out.push({k:"str",v:buf,line:startLine});continue;
+    }
+    if(c==="@"){
+      m=/^@([A-Za-z]+(-[A-Za-z0-9]+)*)/.exec(src.slice(i,i+40));
+      if(!m)err("@ inesperado");
+      if(m[1]==="prefix"||m[1]==="base")out.push({k:"kw",v:"@"+m[1],line:line});
+      else out.push({k:"lang",v:m[1],line:line});
+      i+=m[0].length;continue;
+    }
+    if(c==="^"&&src[i+1]==="^"){out.push({k:"p",v:"^^",line:line});i+=2;continue;}
+    if((c==="?"||c==="$")&&/[A-Za-z_0-9]/.test(src[i+1]||"")){
+      m=/^[?$]([A-Za-z_0-9]+)/.exec(src.slice(i,i+80));
+      out.push({k:"var",v:m[1],line:line});i+=m[0].length;continue;
+    }
+    if(/[0-9]/.test(c)||((c==="+"||c==="-")&&/[0-9]/.test(src[i+1]||""))){
+      m=/^[+-]?[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?/.exec(src.slice(i,i+60));
+      out.push({k:"num",v:m[0],line:line});i+=m[0].length;continue;
+    }
+    if(".;,[](){}/*+|".indexOf(c)>=0){out.push({k:"p",v:c,line:line});i++;continue;}
+    if(/[A-Za-z_:À-ɏ]/.test(c)){
+      m=/^[A-Za-z0-9_\-.:%À-ɏ\\]*/.exec(src.slice(i,i+300));
+      var w=m[0];
+      while(w.length&&w[w.length-1]===".")w=w.slice(0,-1);
+      i+=w.length;
+      if(w.indexOf(":")>=0){out.push({k:"pname",v:w,line:line});continue;}
+      var up=w.toUpperCase();
+      if(w==="a"||w==="true"||w==="false")out.push({k:"kw",v:w,line:line});
+      else if(KW[up])out.push({k:"kw",v:up,line:line});
+      else err("palavra não reconhecida: "+w);
+      continue;
+    }
+    err("caractere inesperado: "+c);
+  }
+  return out;
+}
+
+/* ===================== PARSER TURTLE ===================== */
+function parseTurtle(src){
+  var T=tokenize(src),pos=0,prefixes={},base="",triples=[],ranges=[],bn=0;
+  function peek(){return T[pos];}
+  function next(){return T[pos++];}
+  function err(msg,t){t=t||peek()||T[T.length-1];throw new Error(msg+(t?" (linha "+t.line+")":""));}
+  function isP(v){var t=peek();return t&&t.k==="p"&&t.v===v;}
+  function expectP(v){var t=next();if(!t||t.k!=="p"||t.v!==v)err("esperava “"+v+"”",t);return t;}
+  function iri(v){return /^[a-z][a-z0-9+.\-]*:/i.test(v)?v:base+v;}
+  function pname(t){
+    var k=t.v.indexOf(":"),pre=t.v.slice(0,k),loc=t.v.slice(k+1).replace(/\\(.)/g,"$1");
+    if(pre==="_")return{t:"bn",v:loc};
+    if(!(pre in prefixes))err("prefixo não declarado: "+pre+":",t);
+    return{t:"iri",v:prefixes[pre]+loc};
+  }
+  function term(t){
+    if(t.k==="iri")return{t:"iri",v:iri(t.v)};
+    if(t.k==="pname")return pname(t);
+    return null;
+  }
+  function literal(t){
+    if(t.k==="str"){
+      var L={t:"lit",v:t.v};
+      if(peek()&&peek().k==="lang"){L.lang=next().v;}
+      else if(isP("^^")){next();var d=next(),dt=term(d);if(!dt)err("tipo de dado inválido",d);L.dt=dt.v;}
+      return L;
+    }
+    if(t.k==="num")return{t:"lit",v:t.v,dt:NS.xsd+(/[.eE]/.test(t.v)?"decimal":"integer")};
+    if(t.k==="kw"&&(t.v==="true"||t.v==="false"))return{t:"lit",v:t.v,dt:NS.xsd+"boolean"};
+    return null;
+  }
+  function object(){
+    var t=next();if(!t)err("fim inesperado");
+    var x=term(t);if(x)return x;
+    x=literal(t);if(x)return x;
+    if(t.k==="p"&&t.v==="["){
+      var b={t:"bn",v:"b"+(++bn)};
+      if(!isP("]"))pol(b);
+      expectP("]");return b;
+    }
+    if(t.k==="p"&&t.v==="("){
+      var head={t:"iri",v:NS.rdf+"nil"},prev=null;
+      while(!isP(")")){
+        var cell={t:"bn",v:"b"+(++bn)},o=object();
+        triples.push([cell,{t:"iri",v:NS.rdf+"first"},o]);
+        if(prev)triples.push([prev,{t:"iri",v:NS.rdf+"rest"},cell]);else head=cell;
+        prev=cell;
+      }
+      next();
+      if(prev)triples.push([prev,{t:"iri",v:NS.rdf+"rest"},{t:"iri",v:NS.rdf+"nil"}]);
+      return head;
+    }
+    err("objeto inválido",t);
+  }
+  function verb(){
+    var t=next();if(!t)err("fim inesperado");
+    if(t.k==="kw"&&t.v==="a")return{t:"iri",v:RDF_TYPE};
+    var x=term(t);if(!x||x.t!=="iri")err("predicado inválido",t);
+    return x;
+  }
+  function pol(s){
+    while(true){
+      var p=verb();
+      triples.push([s,p,object()]);
+      while(isP(",")){next();triples.push([s,p,object()]);}
+      if(!isP(";"))break;
+      while(isP(";"))next();
+      if(isP(".")||isP("]")||!peek())break;
+    }
+  }
+  while(pos<T.length){
+    var t=peek();
+    if(t.k==="kw"&&(t.v==="@prefix"||t.v==="PREFIX")){
+      next();var pn=next();if(!pn||pn.k!=="pname"||pn.v.slice(-1)!==":")err("prefixo inválido",pn);
+      var ir=next();if(!ir||ir.k!=="iri")err("IRI do prefixo inválido",ir);
+      prefixes[pn.v.slice(0,-1)]=iri(ir.v);
+      if(t.v==="@prefix")expectP(".");
+      continue;
+    }
+    if(t.k==="kw"&&(t.v==="@base"||t.v==="BASE")){
+      next();var bi=next();if(!bi||bi.k!=="iri")err("IRI de base inválido",bi);base=bi.v;
+      if(t.v==="@base")expectP(".");continue;
+    }
+    var from=t.line,s;
+    next();
+    s=term(t);
+    if(!s){
+      if(t.k==="p"&&t.v==="["){s={t:"bn",v:"b"+(++bn)};if(!isP("]"))pol(s);expectP("]");if(isP(".")){next();continue;}}
+      else err("sujeito inválido",t);
+    }
+    pol(s);
+    var dot=expectP(".");
+    if(s.t==="iri")ranges.push({s:s.v,from:from,to:dot.line});
+  }
+  return{triples:triples,prefixes:prefixes,ranges:ranges};
+}
+
+/* ===================== ESTADO ===================== */
+var DOC=null,G=null,showClasses=false,selected=null,queryHits=null;
+var $=function(id){return document.getElementById(id);};
+var svg=$("g"),world=$("world"),gE=$("gE"),gEL=$("gEL"),gN=$("gN");
+var SVGNS="http://www.w3.org/2000/svg";
+function el(tag,attrs,parent,text){var e=document.createElementNS(SVGNS,tag);for(var k in attrs)e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;if(parent)parent.appendChild(e);return e;}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+
+function compact(v){
+  var best="",bp=null,pre=DOC?DOC.prefixes:{};
+  for(var p in pre){if(v.indexOf(pre[p])===0&&pre[p].length>best.length){best=pre[p];bp=p;}}
+  if(bp===null){for(var q in NS){if(v.indexOf(NS[q])===0&&NS[q].length>best.length){best=NS[q];bp=q;}}}
+  return bp===null?"<"+v+">":bp+":"+v.slice(best.length);
+}
+function localName(v){var m=/[#\/:]([^#\/:]*)$/.exec(v);return m?m[1]:v;}
+function key(t){return t.t==="iri"?t.v:t.t==="bn"?"_:"+t.v:"L"+JSON.stringify([t.v,t.dt||"",t.lang||""]);}
+
+/* ===================== MODELO DO GRAFO ===================== */
+function build(doc){
+  var parent={};               /* hierarquia de classes: classe -> pai */
+  SCHEMA_TRIPLES.forEach(function(t){parent[t[0]]=t[2];});
+  var types={},labels={},attrs={},bnProps={},nodeSet={},edges=[],ekeys={};
+  doc.triples.forEach(function(tr){
+    var s=tr[0],p=tr[1].v,o=tr[2];
+    if(p===SUBCLASS&&s.t==="iri"&&o.t==="iri"){parent[s.v]=o.v;return;}
+    if(s.t==="bn"){(bnProps[s.v]=bnProps[s.v]||[]).push([p,o]);return;}
+    if(p===RDF_TYPE&&o.t==="iri"){
+      if(o.v===NS.owl+"Class"||o.v===NS.rdfs+"Class")return;
+      (types[s.v]=types[s.v]||[]).push(o.v);nodeSet[s.v]=1;return;
+    }
+    if(p===LABEL&&o.t==="lit"){labels[s.v]=o.v;return;}
+    var ln=localName(p);
+    if(p.indexOf(B)===0&&REL[ln]&&o.t==="iri"){
+      var r=REL[ln],a=r[1]?o.v:s.v,b=r[1]?s.v:o.v,ek=r[0]+"|"+a+"|"+b;
+      nodeSet[a]=1;nodeSet[b]=1;
+      if(!ekeys[ek]){ekeys[ek]=1;edges.push({a:a,b:b,type:r[0],pred:"brick:"+ln});}
+      return;
+    }
+    (attrs[s.v]=attrs[s.v]||[]).push([p,o]);
+  });
+  /* atributos com objeto IRI que é entidade viram aresta genérica */
+  Object.keys(attrs).forEach(function(s){
+    attrs[s]=attrs[s].filter(function(po){
+      if(po[1].t==="iri"&&nodeSet[po[1].v]&&nodeSet[s]){
+        var ek="other|"+s+"|"+po[1].v;
+        if(!ekeys[ek]){ekeys[ek]=1;edges.push({a:s,b:po[1].v,type:"other",pred:compact(po[0])});}
+        return false;
+      }
+      return true;
+    });
+  });
+  function chain(c){var out=[],seen={};while(c&&!seen[c]){seen[c]=1;out.push(c);c=parent[c];}return out;}
+  function family(cls){
+    var ch=chain(cls).map(localName).join("|")+"|"+localName(cls);
+    if(/(^|\|)Alarm(\||$)/.test(ch))return"alm";
+    if(/(^|\|)Setpoint(\||$)/.test(ch))return"sp";
+    if(/(^|\|)Status(\||$)/.test(ch))return"sta";
+    if(/Temperature_Sensor/.test(ch))return"temp";
+    if(/Power_Sensor|Energy_Sensor|Current_Sensor/.test(ch))return"pow";
+    if(/Flow_Sensor|Pressure_Sensor|Frequency_Sensor|Speed_Sensor|Humidity_Sensor/.test(ch))return"mea";
+    return"oth";
+  }
+  function kindOf(id){
+    var ts=types[id]||[],has=edges.some(function(e){return e.type==="point"&&e.a===id;});
+    for(var i=0;i<ts.length;i++){
+      var ch=chain(ts[i]).map(localName),c0=localName(ts[i]);
+      if(ch.indexOf("Point")>=0)return"point";
+      if(ch.indexOf("Location")>=0)return"location";
+      if(ch.indexOf("Collection")>=0||ch.indexOf("System")>=0)return"system";
+      if(ch.indexOf("Equipment")>=0)return"equipment";
+      if(/(Sensor|Setpoint|Status|Command|Alarm|Point|Parameter)$/.test(c0))return"point";
+      if(/(Building|Site|Floor|Room|Space|Zone|Rooftop|Wing)$/.test(c0))return"location";
+      if(/(System|Loop)$/.test(c0))return"system";
+    }
+    if(edges.some(function(e){return e.type==="point"&&e.b===id;}))return"point";
+    return has||ts.length?"equipment":"other";
+  }
+  var nodes=Object.keys(nodeSet).map(function(id){
+    var k=kindOf(id),ln=localName(id),t=(types[id]||[])[0];
+    var short=k==="location"&&labels[id]&&labels[id].length<=22?labels[id]:ln;
+    if(k==="point"){var d=ln.lastIndexOf(".");short=d>0?ln.slice(d+1):ln;}
+    return{id:id,kind:k,label:short,local:ln,type:t,types:types[id]||[],fam:k==="point"&&t?family(t):null,
+      title:labels[id]||null,attrs:attrs[id]||[],r:k==="location"?22:k==="system"?19:k==="equipment"?15:k==="point"?6.5:10};
+  });
+  return{nodes:nodes,edges:edges,parent:parent,chain:chain,bnProps:bnProps,types:types,labels:labels};
+}
+
+/* ===================== DESENHO E SIMULAÇÃO ===================== */
+var N=[],E=[],byId={},W=800,H=600,view={k:1,x:0,y:0},alpha=0,raf=0;
+
+function famColor(f){return "var(--t-"+(f||"oth")+")";}
+
+var savedPos={};
+function layoutGraph(){
+  var nodes,edges,tree=showClasses;
+  if(tree){
+    N.forEach(function(n){if(n.kind!=="class")savedPos[n.id]={x:n.x,y:n.y};});
+    var cset={};nodes=[];edges=[];
+    G.nodes.forEach(function(n){
+      if(!n.types.length)return;
+      nodes.push(Object.assign({},n,{r:5.5}));
+      n.types.forEach(function(t){
+        edges.push({a:n.id,b:"cls:"+t,type:"type",pred:"rdf:type"});
+        var c=t;while(c&&!cset[c]){cset[c]=1;var p=G.parent[c];if(p)edges.push({a:"cls:"+c,b:"cls:"+p,type:"sub",pred:"rdfs:subClassOf"});c=p;}
+      });
+    });
+    Object.keys(cset).forEach(function(c){nodes.push({id:"cls:"+c,kind:"class",label:localName(c),local:localName(c),cls:c,r:9,types:[],attrs:[]});});
+  }else{nodes=G.nodes.slice();edges=G.edges.slice();}
+  byId={};
+  N=nodes.map(function(n){
+    var m=Object.assign({},n),o=!tree&&savedPos[n.id];
+    m.x=o?o.x:NaN;m.y=o?o.y:NaN;m.vx=0;m.vy=0;m.fx=null;m.fy=null;
+    byId[m.id]=m;return m;
+  });
+  E=edges.filter(function(e){return byId[e.a]&&byId[e.b];}).map(function(e){return Object.assign({},e,{s:byId[e.a],t:byId[e.b]});});
+  if(tree){alpha=0;treePlace();draw();render();fit();return;}
+  var restored=N.every(function(n){return !isNaN(n.x);});
+  seed();
+  draw();
+  if(!restored){var r=svg.getBoundingClientRect();view.k=.7;view.x=r.width/2;view.y=(r.height-110)/2;applyView();fitPending=true;}
+  else{render();fit();fitPending=false;}
+  kick(restored?.12:1);
+}
+
+/* árvore de classes: taxonomia da esquerda para a direita, instâncias penduradas na classe */
+function labW(n){var t=n.kind==="class"?n.label:n.local;return n.kind==="class"?Math.max(40,t.length*5.6+14):n.r*2+6+t.length*5.7;}
+function treePlace(){
+  var kids={},hasParent={},used={};
+  E.forEach(function(e){
+    if(e.type==="sub"){(kids[e.b]=kids[e.b]||[]).push(e.s);hasParent[e.a]=1;}
+    else if(e.type==="type"&&!used[e.a]){used[e.a]=1;(kids[e.b]=kids[e.b]||[]).push(e.s);hasParent[e.a]=1;}
+  });
+  var ORDER={Point:0,Equipment:1,Collection:2,Location:3};
+  var roots=N.filter(function(n){return n.kind==="class"&&!hasParent[n.id];})
+    .sort(function(a,b){return((ORDER[a.label]!=null?ORDER[a.label]:9)-(ORDER[b.label]!=null?ORDER[b.label]:9))||a.label.localeCompare(b.label);});
+  Object.keys(kids).forEach(function(k){kids[k].sort(function(a,b){
+    var ca=a.kind==="class"?0:1,cb=b.kind==="class"?0:1;return ca-cb||a.label.localeCompare(b.label);});});
+  var depth={},maxW=[];
+  (function walkD(list,d){list.forEach(function(n){depth[n.id]=d;maxW[d]=Math.max(maxW[d]||0,labW(n));walkD(kids[n.id]||[],d+1);});})(roots,0);
+  var colX=[0];for(var d=1;d<=maxW.length;d++)colX[d]=colX[d-1]+maxW[d-1]+34;
+  var row=0;
+  function place(n){
+    var d=depth[n.id],ch=kids[n.id]||[];
+    if(ch.length){ch.forEach(place);n.y=(ch[0].y+ch[ch.length-1].y)/2;}
+    else{n.y=row;row+=n.kind==="class"?26:21;}
+    n.x=colX[d]+(n.kind==="class"?labW(n)/2:n.r);
+  }
+  roots.forEach(function(r){place(r);row+=16;});
+  N.forEach(function(n){if(isNaN(n.x)){n.x=-80;n.y=row;row+=19;}});
+}
+
+/* posições iniciais: locais no centro, depois sistemas, equipamentos e pontos em volta do pai */
+function seed(){
+  var cx=0,cy=0,ring={location:0,system:150,equipment:270,other:270,class:520};
+  var groups={};N.forEach(function(n){if(isNaN(n.x)&&n.kind!=="point"){(groups[n.kind]=groups[n.kind]||[]).push(n);}});
+  Object.keys(groups).forEach(function(k){
+    var g=groups[k],R=ring[k]||300;
+    g.forEach(function(n,i){var a=(i/g.length)*Math.PI*2+(k==="system"?0.4:0);n.x=cx+R*Math.cos(a)+(R?0:i*30);n.y=cy+R*Math.sin(a);});
+  });
+  var parentOf={};E.forEach(function(e){if(e.type==="point")parentOf[e.b]=e.s;});
+  N.forEach(function(n,i){
+    if(!isNaN(n.x))return;
+    var p=parentOf[n.id],a=Math.random()*Math.PI*2;
+    if(p&&!isNaN(p.x)){n.x=p.x+60*Math.cos(a);n.y=p.y+60*Math.sin(a);}
+    else{n.x=cx+380*Math.cos(a);n.y=cy+380*Math.sin(a);}
+  });
+}
+
+var LEN={part:100,meters:85,feeds:120,point:60,loc:95,type:150,sub:62,other:95};
+var STR={part:.25,meters:.3,feeds:.12,point:.7,loc:.15,type:.03,sub:.35,other:.12};
+var Q={location:1.4,system:1.4,equipment:1,point:.6,class:.6,other:.8};
+function tick(){
+  var i,j,a,b,dx,dy,d2,d,f,n=N.length;
+  for(i=0;i<n;i++){a=N[i];
+    for(j=i+1;j<n;j++){b=N[j];
+      dx=b.x-a.x;dy=b.y-a.y;d2=dx*dx+dy*dy;
+      if(d2<0.01){dx=Math.random()-.5;dy=Math.random()-.5;d2=dx*dx+dy*dy;}
+      if(d2>360000)continue;
+      d=Math.sqrt(d2);
+      /* repulsão (1/d) */
+      f=230*Q[a.kind]*Q[b.kind]*alpha/d2;
+      a.vx-=dx*f;a.vy-=dy*f;b.vx+=dx*f;b.vy+=dy*f;
+      /* colisão: empurra direto o que se sobrepõe */
+      var minD=a.r+b.r+(a.kind==="point"&&b.kind==="point"?26:a.kind==="point"||b.kind==="point"?16:34);
+      if(a.kind==="class"||b.kind==="class")minD+=26;
+      if(d<minD){var push=(minD-d)/d*.5;a.x-=dx*push;a.y-=dy*push;b.x+=dx*push;b.y+=dy*push;}
+    }
+  }
+  E.forEach(function(e){
+    var s=e.s,t=e.t;dx=t.x-s.x;dy=t.y-s.y;d=Math.sqrt(dx*dx+dy*dy)||0.01;
+    f=(d-(LEN[e.type]||90))/d*(STR[e.type]||.2)*alpha;
+    var ws=s.kind==="point"?.85:t.kind==="point"?.15:.5;
+    s.vx+=dx*f*ws;s.vy+=dy*f*ws;t.vx-=dx*f*(1-ws);t.vy-=dy*f*(1-ws);
+  });
+  N.forEach(function(m){
+    m.vx-=m.x*.006*alpha;m.vy-=m.y*.006*alpha;
+    if(m.fx!=null){m.x=m.fx;m.y=m.fy;m.vx=m.vy=0;return;}
+    m.vx*=.6;m.vy*=.6;m.x+=m.vx;m.y+=m.vy;
+  });
+}
+function kick(a){if(showClasses)return;alpha=Math.max(alpha,a);if(!raf)raf=requestAnimationFrame(loop);}
+var fitPending=true;
+function loop(){
+  for(var s=0;s<4;s++){tick();alpha*=.99;}
+  render();
+  if(alpha>0.02){raf=requestAnimationFrame(loop);}
+  else{raf=0;if(fitPending){fitPending=false;fit(true);}}
+}
+
+var nodeEls={},edgeEls=[];
+function draw(){
+  gE.textContent="";gN.textContent="";gEL.textContent="";nodeEls={};edgeEls=[];
+  E.forEach(function(e){var l=el("line",{class:"e "+e.type},gE);edgeEls.push(l);});
+  N.forEach(function(n){
+    var g=el("g",{class:"n "+n.kind,tabindex:0,role:"button","aria-label":(n.kind==="class"?"Classe ":"")+n.local},gN);
+    if(n.kind==="class"){
+      var w=Math.max(40,n.label.length*5.6+14);n.w=w;
+      el("rect",{class:"halo",x:-w/2-4,y:-13,width:w+8,height:26,rx:8},g);
+      el("rect",{x:-w/2,y:-9,width:w,height:18,rx:5},g);
+      el("text",{class:"lab","text-anchor":"middle",y:3.6},g,n.label);
+    }else{
+      el("circle",{class:"halo",r:n.r+4},g);
+      var c=el("circle",{r:n.r},g);
+      if(n.kind==="point")c.style.fill=famColor(n.fam);
+      if(showClasses){el("text",{class:"lab",x:n.r+4,y:3.5,style:"font-size:10.5px"},g,n.local);}
+      else if(n.kind==="system"){el("text",{class:"lab","text-anchor":"middle",y:n.r+15},g,n.label);}
+      else if(n.kind==="point"){
+        el("text",{class:"lab",x:n.r+4,y:3.5},g,n.label);
+        var v=pointValue(n);
+        if(v)el("text",{class:"val",x:n.r+4,y:14},g,v);
+      }else{el("text",{class:"lab","text-anchor":"middle",y:n.r+15},g,n.label);}
+    }
+    el("title",{},g,n.kind==="class"?compact(n.cls):compact(n.id));
+    nodeEls[n.id]=g;
+    g.addEventListener("pointerdown",function(ev){startDrag(ev,n);});
+    g.addEventListener("click",function(ev){ev.stopPropagation();if(!dragMoved)select(n.id);});
+    g.addEventListener("keydown",function(ev){if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();select(n.id);}});
+  });
+  paint();
+}
+function render(){
+  for(var i=0;i<E.length;i++){
+    var e=E[i],l=edgeEls[i],s=e.s,t=e.t,dx=t.x-s.x,dy=t.y-s.y,d=Math.sqrt(dx*dx+dy*dy)||1;
+    if(showClasses){
+      l.setAttribute("x1",s.x-(s.kind==="class"?s.w/2:s.r));l.setAttribute("y1",s.y);
+      l.setAttribute("x2",t.x+(t.kind==="class"?t.w/2+2:t.r+2));l.setAttribute("y2",t.y);
+      continue;
+    }
+    var rt=t.kind==="class"?11:t.r+3,rs=s.kind==="class"?11:s.r;
+    l.setAttribute("x1",s.x+dx/d*rs);l.setAttribute("y1",s.y+dy/d*rs);
+    l.setAttribute("x2",t.x-dx/d*rt);l.setAttribute("y2",t.y-dy/d*rt);
+  }
+  N.forEach(function(n){nodeEls[n.id].setAttribute("transform","translate("+n.x.toFixed(1)+","+n.y.toFixed(1)+")");});
+  drawEdgeLabels();
+}
+function applyView(){world.setAttribute("transform","translate("+view.x+","+view.y+") scale("+view.k+")");}
+function fit(){
+  var r=svg.getBoundingClientRect();W=r.width;H=r.height;
+  if(!N.length)return;
+  var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  N.forEach(function(n){x0=Math.min(x0,n.x-n.r-10);y0=Math.min(y0,n.y-n.r-10);x1=Math.max(x1,n.x+(showClasses&&n.kind!=="class"?labW(n):n.r+60));y1=Math.max(y1,n.y+n.r+22);});
+  var padB=showClasses?20:110,k=Math.min(W/(x1-x0),(H-padB)/(y1-y0))*.96;k=Math.min(k,1.15);
+  view.k=k;view.x=W/2-(x0+x1)/2*k;view.y=(H-padB)/2-(y0+y1)/2*k+8;applyView();
+}
+
+/* ===================== INTERAÇÃO ===================== */
+var drag=null,dragMoved=false,pan=null;
+function toWorld(ev){var r=svg.getBoundingClientRect();return{x:(ev.clientX-r.left-view.x)/view.k,y:(ev.clientY-r.top-view.y)/view.k};}
+function startDrag(ev,n){
+  ev.stopPropagation();dragMoved=false;
+  drag={n:n,id:ev.pointerId,sx:ev.clientX,sy:ev.clientY};
+  svg.setPointerCapture(ev.pointerId);
+}
+svg.addEventListener("pointerdown",function(ev){
+  if(drag)return;dragMoved=false;
+  pan={id:ev.pointerId,sx:ev.clientX,sy:ev.clientY,vx:view.x,vy:view.y};
+  svg.classList.add("panning");svg.setPointerCapture(ev.pointerId);
+});
+svg.addEventListener("pointermove",function(ev){
+  if(drag&&ev.pointerId===drag.id){
+    if(Math.abs(ev.clientX-drag.sx)+Math.abs(ev.clientY-drag.sy)>3)dragMoved=true;
+    if(!dragMoved)return;
+    var p=toWorld(ev);drag.n.fx=p.x;drag.n.fy=p.y;drag.n.x=p.x;drag.n.y=p.y;kick(.25);render();
+  }else if(pan&&ev.pointerId===pan.id){
+    var dx=ev.clientX-pan.sx,dy=ev.clientY-pan.sy;
+    if(Math.abs(dx)+Math.abs(dy)>3)dragMoved=true;
+    view.x=pan.vx+dx;view.y=pan.vy+dy;applyView();
+  }
+});
+function endPtr(ev){
+  if(drag&&ev.pointerId===drag.id){if(!dragMoved){drag.n.fx=drag.n.fy=null;}drag=null;}
+  if(pan&&ev.pointerId===pan.id){pan=null;svg.classList.remove("panning");}
+}
+svg.addEventListener("pointerup",endPtr);svg.addEventListener("pointercancel",endPtr);
+svg.addEventListener("click",function(){if(!dragMoved)select(null);});
+svg.addEventListener("dblclick",function(){N.forEach(function(n){n.fx=n.fy=null;});kick(.5);});
+svg.addEventListener("wheel",function(ev){
+  ev.preventDefault();
+  var r=svg.getBoundingClientRect(),mx=ev.clientX-r.left,my=ev.clientY-r.top,k0=view.k;
+  var k=Math.max(.25,Math.min(4,k0*Math.exp(-ev.deltaY*.0015)));
+  view.x=mx-(mx-view.x)*k/k0;view.y=my-(my-view.y)*k/k0;view.k=k;applyView();
+},{passive:false});
+window.addEventListener("resize",function(){fit();});
+document.addEventListener("keydown",function(ev){if(ev.key==="Escape"){queryHits=null;select(null);}});
+
+/* ===================== DESTAQUE ===================== */
+function neighbors(id){
+  var s={};s[id]=1;
+  E.forEach(function(e){if(e.a===id)s[e.b]=1;if(e.b===id)s[e.a]=1;});
+  return s;
+}
+function paint(){
+  var on=null,onE=null;
+  if(queryHits){on=queryHits;}
+  else if(selected){on=neighbors(selected);}
+  world.classList.toggle("dim",!!on);
+  N.forEach(function(n){
+    var g=nodeEls[n.id];if(!g)return;
+    g.classList.toggle("on",!!(on&&on[n.id]));
+    g.classList.toggle("sel",n.id===selected);
+    g.classList.toggle("hit",!!(queryHits&&queryHits[n.id]));
+  });
+  E.forEach(function(e,i){
+    var lit=on&&(queryHits?(on[e.a]&&on[e.b]):(e.a===selected||e.b===selected));
+    edgeEls[i].classList.toggle("on",!!lit);
+  });
+  drawEdgeLabels();
+}
+function drawEdgeLabels(){
+  gEL.textContent="";
+  if(!selected||queryHits)return;
+  E.forEach(function(e){
+    if(e.a!==selected&&e.b!==selected)return;
+    if(e.type==="type"&&!showClasses)return;
+    var txt=e.type==="other"?e.pred:REL_PT[e.type];
+    el("text",{class:"el","text-anchor":"middle",x:((e.s.x+e.t.x)/2).toFixed(1),y:((e.s.y+e.t.y)/2-3).toFixed(1)},gEL,txt);
+  });
+}
+
+/* ===================== PAINEL ===================== */
+var pNode=$("p-node");
+function showTab(id){
+  ["node","ttl","q"].forEach(function(t){
+    $("t-"+t).setAttribute("aria-selected",String(t===id));
+    $("p-"+t).hidden=t!==id;
+  });
+}
+["node","ttl","q"].forEach(function(t){$("t-"+t).addEventListener("click",function(){showTab(t);});});
+
+function pointValue(n){
+  if(!DOC||!DOC.isSample||n.kind!=="point")return null;
+  var v=SAMPLE_VALUES[n.local];if(!v)return null;
+  var u=unitOf(n);return v+(u?" "+u:"");
+}
+function unitOf(n){
+  for(var i=0;i<n.attrs.length;i++){if(localName(n.attrs[i][0])==="hasUnit"&&n.attrs[i][1].t==="iri"){var u=localName(n.attrs[i][1].v);return UNIT_PT[u]||u;}}
+  return null;
+}
+function fqrOf(n){
+  for(var i=0;i<n.attrs.length;i++){var p=localName(n.attrs[i][0]).toLowerCase();if(/fqr|externalreference|timeseriesid/.test(p)&&n.attrs[i][1].t==="lit")return n.attrs[i][1].v;}
+  return null;
+}
+var KIND_PT={location:"Local",system:"Sistema",equipment:"Equipamento",point:"Ponto (folha)",class:"Classe Brick",other:"Entidade"};
+
+function intro(){
+  return '<h2>Como ler o grafo</h2>'+
+  '<ol class="steps">'+
+  '<li><strong>Locais</strong> (anel grosso) e <strong>sistemas</strong> (cheios) organizam o resto. Aqui, o prédio, a casa de máquinas, a CAG e a água de condensação.</li>'+
+  '<li><strong>Equipamentos</strong> (anel azul) se ligam por <em>tem parte</em> e <em>alimenta</em>. As setas azuis desenham o circuito: bomba alimenta chiller, chiller alimenta torre.</li>'+
+  '<li><strong>Pontos</strong> são as folhas. Cada um tem uma classe Brick, uma unidade e o endereço no BMS. O TTL não guarda o número: guarda <em>o que é</em> e <em>onde buscar</em>.</li>'+
+  '<li>Ligue <strong>Ver por classe</strong> para ver a segunda árvore: o mesmo TTL organizado pela taxonomia do Brick. É por ela que uma regra escrita para <code>Temperature_Sensor</code> pega também os sensores de água gelada e os de saturação da extensão própria.</li>'+
+  '</ol>'+
+  '<p class="note">Clique em qualquer círculo para ver as triplas que o definem. Na aba Consulta, rode as perguntas que as rotinas de métricas fazem ao TTL.</p><p class="note">Exemplo sintético, sem dados reais. Todas as classes foram conferidas contra o Brick 1.3.0 oficial.</p>'+
+  '<h3>Neste TTL</h3>'+summary();
+}
+function summary(){
+  var c={location:0,system:0,equipment:0,point:0,other:0};
+  G.nodes.forEach(function(n){c[n.kind]=(c[n.kind]||0)+1;});
+  return '<dl class="attrs"><dt>Triplas</dt><dd>'+DOC.triples.length+'</dd><dt>Locais</dt><dd>'+c.location+'</dd><dt>Sistemas</dt><dd>'+c.system+
+    '</dd><dt>Equipamentos</dt><dd>'+c.equipment+'</dd><dt>Pontos</dt><dd>'+c.point+'</dd><dt>Relações</dt><dd>'+G.edges.length+'</dd></dl>';
+}
+function renderNode(){
+  if(!selected){pNode.innerHTML=intro();return;}
+  var n=byId[selected];if(!n){pNode.innerHTML=intro();return;}
+  var h="";
+  if(n.kind==="class"){
+    var ch=G.chain(n.cls);
+    var inst=G.nodes.filter(function(m){return m.types.some(function(t){return G.chain(t).indexOf(n.cls)>=0;});});
+    h+='<span class="kind">Classe Brick</span><h2>'+esc(n.label)+'</h2><p class="uri">'+esc(compact(n.cls))+'</p>';
+    h+='<h3>Hierarquia</h3><ul class="chain">'+ch.map(function(c,i){return'<li style="--d:'+i+'">'+esc(compact(c))+'</li>';}).join("")+'</ul>';
+    h+='<h3>Instâncias desta classe ou de subclasses ('+inst.length+')</h3>'+relList(inst.map(function(m){return{p:"",id:m.id};}));
+    h+='<p class="note" style="margin-top:10px">Uma regra escrita para esta classe atinge todas essas instâncias, sem citar nome de ponto.</p>';
+    pNode.innerHTML=h;wireRels();return;
+  }
+  h+='<span class="kind">'+(n.kind==="point"?'<span class="sw" style="background:'+famColor(n.fam)+'"></span>':"")+KIND_PT[n.kind]+'</span>';
+  h+='<h2>'+esc(n.local)+'</h2>';
+  if(n.title)h+='<p class="lead">'+esc(n.title)+'</p>';
+  h+='<p class="uri">'+esc(compact(n.id))+'</p>';
+  if(n.kind==="point"){
+    var v=pointValue(n),f=fqrOf(n);
+    if(v)h+='<h3>Valor de exemplo</h3><div class="valbig">'+esc(v)+'<small>ilustrativo</small></div>'+
+      '<p class="note">No sistema real esse número não está no TTL. A extração usa o endereço para puxar a série pela API do BMS e grava num banco de séries; o TTL só diz o que o ponto é e onde buscá-lo.</p>';
+    if(f)h+='<h3>Endereço no BMS</h3><p class="uri">'+esc(f)+'</p>';
+  }
+  if(n.types.length){
+    h+='<h3>Classe e hierarquia</h3>';
+    n.types.forEach(function(t){h+='<ul class="chain">'+G.chain(t).map(function(c,i){return'<li style="--d:'+i+'">'+esc(compact(c))+'</li>';}).join("")+'</ul>';});
+  }
+  var out=[],inn=[];
+  E.forEach(function(e){
+    if(e.type==="type"||e.type==="sub")return;
+    if(e.a===n.id)out.push({p:e.type==="other"?e.pred:REL_PT[e.type],id:e.b});
+    if(e.b===n.id)inn.push({p:e.type==="other"?e.pred:REL_PT_INV[e.type],id:e.a});
+  });
+  var rels=out.concat(inn);
+  if(rels.length)h+='<h3>Relações ('+rels.length+')</h3>'+relList(rels);
+  var at=n.attrs.filter(function(po){return localName(po[0])!=="label";});
+  if(at.length){
+    h+='<h3>Atributos</h3><dl class="attrs">';
+    at.forEach(function(po){h+='<dt>'+esc(compact(po[0]))+'</dt><dd>'+fmtObj(po[1])+'</dd>';});
+    h+='</dl>';
+  }
+  var rg=DOC.ranges.filter(function(r){return r.s===n.id;});
+  if(rg.length){
+    var lines=DOC.lines;
+    h+='<h3>Triplas no TTL</h3><pre class="ttl">'+rg.map(function(r){return esc(lines.slice(r.from-1,r.to).join("\n"));}).join("\n\n")+'</pre>';
+  }else{
+    h+='<p class="note" style="margin-top:12px">Esta entidade não tem bloco próprio: aparece só como objeto de outras triplas.</p>';
+  }
+  pNode.innerHTML=h;wireRels();
+}
+function fmtObj(o){
+  if(o.t==="iri")return'<code>'+esc(compact(o.v))+'</code>';
+  if(o.t==="lit")return esc(o.v)+(o.lang?' <span class="note">@'+esc(o.lang)+'</span>':"");
+  var ps=G.bnProps[o.v]||[];
+  return ps.length?'<dl class="attrs" style="margin:2px 0 0 6px">'+ps.map(function(po){return'<dt>'+esc(compact(po[0]))+'</dt><dd>'+fmtObj(po[1])+'</dd>';}).join("")+'</dl>':'<code>[ ]</code>';
+}
+function relList(items){
+  return'<ul class="rels">'+items.map(function(it){var m=byId[it.id];var lab=m?(m.kind==="class"?m.label:m.local):localName(it.id);
+    return'<li><button class="rel" data-go="'+esc(it.id)+'">'+(it.p?'<span class="p">'+esc(it.p)+'</span>':'<span class="p"></span>')+'<span>'+esc(lab)+'</span></button></li>';}).join("")+'</ul>';
+}
+function wireRels(){pNode.querySelectorAll("[data-go]").forEach(function(b){b.addEventListener("click",function(){select(b.getAttribute("data-go"));});});}
+
+function select(id){
+  if(id&&!byId[id]&&byId["cls:"+id])id="cls:"+id;
+  selected=id&&byId[id]?id:null;
+  if(selected)queryHits=null;
+  paint();renderNode();renderSrc();
+  if(selected)showTab("node");
+}
+
+/* ===================== ABA TTL ===================== */
+function renderSrc(){
+  var ol=$("src"),rg=selected?DOC.ranges.filter(function(r){return r.s===selected;}):[],hl={};
+  rg.forEach(function(r){for(var i=r.from;i<=r.to;i++)hl[i]=1;});
+  if(!ol.childElementCount||ol.dataset.doc!==DOC.id){
+    ol.dataset.doc=DOC.id;
+    ol.innerHTML=DOC.lines.map(function(l){
+      var m=/^(\s*)(#.*)$/.exec(l);
+      return'<li>'+(m?esc(m[1])+'<span class="c">'+esc(m[2])+'</span>':esc(l)||" ")+'</li>';
+    }).join("");
+  }
+  var lis=ol.children,first=null;
+  for(var i=0;i<lis.length;i++){var on=!!hl[i+1];lis[i].classList.toggle("hl",on);if(on&&first===null)first=lis[i];}
+  if(first&&!$("p-ttl").hidden)first.scrollIntoView({block:"center"});
+  $("ttlInfo").textContent=(DOC.isSample?"TTL de exemplo de uma CAG (sintético). ":"TTL carregado por você. ")+DOC.lines.length+" linhas, "+DOC.triples.length+" triplas. Selecione um nó para destacar o bloco dele.";
+}
+$("t-ttl").addEventListener("click",function(){setTimeout(renderSrc,0);});
+$("bPaste").addEventListener("click",function(){$("pasteBox").hidden=!$("pasteBox").hidden;if(!$("pasteBox").hidden)$("pasteTxt").focus();});
+$("bApply").addEventListener("click",function(){load($("pasteTxt").value,false);});
+$("bSample").addEventListener("click",function(){load($("sample").textContent,true);});
+$("fTTL").addEventListener("change",function(ev){
+  var f=ev.target.files[0];if(!f)return;
+  var r=new FileReader();r.onload=function(){load(String(r.result),false);};r.readAsText(f);ev.target.value="";
+});
+
+/* ===================== CONSULTAS ===================== */
+var PRESETS=[
+ {t:"Saída de água gelada de cada chiller",d:"Pergunta pela classe exata. É a consulta que alimenta o approach e o ΔT do chiller.",
+  q:"SELECT ?chiller ?ponto WHERE {\n  ?chiller a brick:Chiller .\n  ?chiller brick:hasPoint ?ponto .\n  ?ponto a brick:Leaving_Chilled_Water_Temperature_Sensor .\n}"},
+ {t:"Qualquer sensor de temperatura, pela hierarquia",d:"O caminho a/rdfs:subClassOf* sobe a taxonomia. Pega água gelada, condensação, ar externo e os sensores de saturação da extensão ext:.",
+  q:"SELECT ?ponto ?classe WHERE {\n  ?ponto a ?classe .\n  ?classe rdfs:subClassOf* brick:Temperature_Sensor .\n}"},
+ {t:"Pontos de status (viram registro de status)",d:"Tudo que descende de brick:Status. São os pontos que a extração registra como mudança de estado em vez de reamostrar.",
+  q:"SELECT ?equip ?ponto WHERE {\n  ?equip brick:hasPoint ?ponto .\n  ?ponto a/rdfs:subClassOf* brick:Status .\n}"},
+ {t:"O que a bomba BAG-01 alimenta, em cadeia",d:"O + segue brick:feeds quantas vezes for preciso: bomba, chiller, torre, bomba de condensação.",
+  q:"SELECT ?destino WHERE {\n  ex:BAG-01 brick:feeds+ ?destino .\n}"},
+ {t:"Pontos de potência de cada equipamento da CAG",d:"Combina hasPart com hasPoint: entra na CAG, desce para os equipamentos e pega o kW de cada um. Repare: o CH-02 não aparece. O kW dele é ponto do medidor dedicado (próxima consulta).",
+  q:"SELECT ?equip ?ponto WHERE {\n  ex:CAG brick:hasPart ?equip .\n  ?equip brick:hasPoint ?ponto .\n  ?ponto a/rdfs:subClassOf* brick:Power_Sensor .\n}"},
+ {t:"Potência por medidor dedicado (brick:meters)",d:"O medidor é um equipamento próprio que mede o chiller. Somar os donos (equipamento + medidores dele) é o que faz o CH-02 voltar à conta.",
+  q:"SELECT ?equip ?medidor ?ponto WHERE {\n  ?medidor brick:meters ?equip .\n  ?medidor brick:hasPoint ?ponto .\n  ?ponto a/rdfs:subClassOf* brick:Power_Sensor .\n}"}
+];
+var qsel=$("qsel");
+PRESETS.forEach(function(p,i){var o=document.createElement("option");o.value=i;o.textContent=p.t;qsel.appendChild(o);});
+function setPreset(i){$("qtxt").value=PRESETS[i].q;$("qdesc").textContent=PRESETS[i].d;}
+qsel.addEventListener("change",function(){setPreset(+qsel.value);runQuery();});
+setPreset(0);
+
+function parseQuery(src,prefixes){
+  var T=tokenize(src),pos=0,pre=Object.assign({},NS,prefixes);
+  function peek(){return T[pos];}function next(){return T[pos++];}
+  function err(m,t){t=t||peek();throw new Error(m+(t?" (linha "+t.line+")":""));}
+  function isP(v){var t=peek();return t&&t.k==="p"&&t.v===v;}
+  function pn(t){var k=t.v.indexOf(":"),p=t.v.slice(0,k);if(!(p in pre))err("prefixo não declarado: "+p+":",t);return pre[p]+t.v.slice(k+1);}
+  function term(){
+    var t=next();if(!t)err("fim inesperado");
+    if(t.k==="var")return{v:t.v};
+    if(t.k==="iri")return{k:t.v};
+    if(t.k==="pname")return{k:pn(t)};
+    if(t.k==="str")return{k:key({t:"lit",v:t.v})};
+    err("termo inválido",t);
+  }
+  function path(){
+    var t=peek();
+    if(t&&t.k==="var"){next();return{pv:t.v};}
+    var seq=[];
+    while(true){
+      t=next();var iri;
+      if(!t)err("fim inesperado");
+      if(t.k==="kw"&&t.v==="a")iri=RDF_TYPE;
+      else if(t.k==="iri")iri=t.v;
+      else if(t.k==="pname")iri=pn(t);
+      else err("predicado inválido",t);
+      var mod="";if(isP("*")||isP("+")){mod=next().v;}
+      seq.push({p:iri,m:mod});
+      if(isP("/")){next();continue;}
+      break;
+    }
+    return{seq:seq};
+  }
+  while(peek()&&peek().k==="kw"&&peek().v==="PREFIX"){next();var a=next(),b=next();if(!a||a.k!=="pname"||!b||b.k!=="iri")err("PREFIX inválido",a);pre[a.v.slice(0,-1)]=b.v;}
+  var t=next();if(!t||t.k!=="kw"||t.v!=="SELECT")err("a consulta deve começar com SELECT",t);
+  if(peek()&&peek().k==="kw"&&peek().v==="DISTINCT")next();
+  var vars=[];
+  if(isP("*")){next();vars=null;}else{while(peek()&&peek().k==="var")vars.push(next().v);if(!vars.length)err("liste as variáveis depois de SELECT");}
+  if(peek()&&peek().k==="kw"&&peek().v==="WHERE")next();
+  if(!isP("{"))err("esperava “{”");next();
+  var pats=[];
+  while(!isP("}")){
+    if(!peek())err("faltou fechar “}”");
+    var s=term();
+    while(true){
+      var p=path();
+      pats.push({s:s,p:p,o:term()});
+      while(isP(",")){next();pats.push({s:s,p:p,o:term()});}
+      if(isP(";")){next();if(isP(".")||isP("}"))break;continue;}
+      break;
+    }
+    if(isP("."))next();
+  }
+  next();
+  if(vars===null){vars=[];pats.forEach(function(pt){[pt.s,pt.o].forEach(function(x){if(x.v&&vars.indexOf(x.v)<0)vars.push(x.v);});if(pt.p.pv&&vars.indexOf(pt.p.pv)<0)vars.push(pt.p.pv);});}
+  return{vars:vars,pats:pats};
+}
+
+var STORE=null;
+function buildStore(){
+  var out={},all={};
+  function add(s,p,o){((out[s]=out[s]||{})[p]=out[s][p]||[]).push(o);all[s]=1;all[o]=1;}
+  DOC.triples.forEach(function(t){add(key(t[0]),t[1].v,key(t[2]));});
+  SCHEMA_TRIPLES.forEach(function(t){add(t[0],t[1],t[2]);});
+  STORE={out:out,all:Object.keys(all)};
+}
+function objs(s,p){var m=STORE.out[s];return m&&m[p]?m[p]:[];}
+function walk(start,p,mod){
+  var res={},stack=objs(start,p).slice();
+  if(!mod){stack.forEach(function(o){res[o]=1;});return res;}
+  while(stack.length){var x=stack.pop();if(res[x])continue;res[x]=1;objs(x,p).forEach(function(o){if(!res[o])stack.push(o);});}
+  if(mod==="*")res[start]=1;
+  return res;
+}
+function evalPath(s,seq){
+  var cur={};cur[s]=1;
+  seq.forEach(function(st){var nx={};Object.keys(cur).forEach(function(c){var r=walk(c,st.p,st.m);for(var k in r)nx[k]=1;});cur=nx;});
+  return cur;
+}
+function runPattern(pt,bs){
+  var out=[];
+  bs.forEach(function(b){
+    var s=pt.s.v?b[pt.s.v]:pt.s.k,o=pt.o.v?b[pt.o.v]:pt.o.k;
+    var subs=s?[s]:STORE.all;
+    subs.forEach(function(sv){
+      if(pt.p.pv){
+        var m=STORE.out[sv]||{},pb=b[pt.p.pv];
+        Object.keys(m).forEach(function(p){if(pb&&pb!==p)return;m[p].forEach(function(ov){
+          if(o&&o!==ov)return;var nb=Object.assign({},b);if(pt.s.v)nb[pt.s.v]=sv;nb[pt.p.pv]=p;if(pt.o.v)nb[pt.o.v]=ov;out.push(nb);});});
+        return;
+      }
+      var r=evalPath(sv,pt.p.seq);
+      if(o){if(r[o]){var nb=Object.assign({},b);if(pt.s.v)nb[pt.s.v]=sv;out.push(nb);}return;}
+      Object.keys(r).forEach(function(ov){var nb=Object.assign({},b);if(pt.s.v)nb[pt.s.v]=sv;if(pt.o.v)nb[pt.o.v]=ov;out.push(nb);});
+    });
+  });
+  return out;
+}
+function execute(q){
+  var bs=[{}],left=q.pats.slice(),bound={};
+  while(left.length){
+    left.sort(function(a,b){return score(b)-score(a);});
+    var pt=left.shift();bs=runPattern(pt,bs);
+    [pt.s,pt.o].forEach(function(x){if(x.v)bound[x.v]=1;});
+    if(!bs.length)break;
+    if(bs.length>20000)throw new Error("consulta grande demais para este motor");
+  }
+  function score(pt){return(pt.s.k||bound[pt.s.v]?2:0)+(pt.o.k||bound[pt.o.v]?1:0);}
+  var seen={},rows=[];
+  bs.forEach(function(b){var row=q.vars.map(function(v){return b[v];}),k=row.join("\u0001");if(!seen[k]){seen[k]=1;rows.push(row);}});
+  return rows;
+}
+function showKey(k){
+  if(!k)return"";
+  if(k.indexOf("_:")===0)return"[ ]";
+  if(k[0]==="L"){try{return JSON.parse(k.slice(1))[0];}catch(e){return k;}}
+  return compact(k);
+}
+function runQuery(){
+  var msg=$("qmsg"),res=$("qres");
+  msg.className="qmsg";res.textContent="";
+  try{
+    var q=parseQuery($("qtxt").value,DOC.prefixes),t0=performance.now(),rows=execute(q),ms=performance.now()-t0;
+    msg.textContent=rows.length+(rows.length===1?" resultado":" resultados")+" em "+ms.toFixed(1)+" ms.";
+    var hits={};
+    rows.forEach(function(r){r.forEach(function(k){if(!k)return;if(byId[k])hits[k]=1;else if(byId["cls:"+k])hits["cls:"+k]=1;});});
+    queryHits=Object.keys(hits).length?hits:null;selected=null;paint();renderNode();
+    if(rows.length){
+      var h='<table class="res"><thead><tr>'+q.vars.map(function(v){return"<th>?"+esc(v)+"</th>";}).join("")+"</tr></thead><tbody>";
+      rows.slice(0,300).forEach(function(r){
+        var go=r.filter(function(k){return k&&(byId[k]||byId["cls:"+k]);}).pop()||"";
+        h+='<tr data-go="'+esc(go)+'">'+r.map(function(k){return"<td>"+esc(showKey(k))+"</td>";}).join("")+"</tr>";
+      });
+      res.innerHTML=h+"</tbody></table>";
+      res.querySelectorAll("tr[data-go]").forEach(function(tr){tr.addEventListener("click",function(){var g=tr.getAttribute("data-go");if(g)select(g);});});
+    }
+  }catch(e){msg.className="qmsg bad";msg.textContent=e.message;queryHits=null;paint();}
+}
+$("bRun").addEventListener("click",runQuery);
+$("bClearQ").addEventListener("click",function(){queryHits=null;paint();$("qres").textContent="";$("qmsg").textContent="";});
+$("qtxt").addEventListener("keydown",function(ev){if((ev.ctrlKey||ev.metaKey)&&ev.key==="Enter"){ev.preventDefault();runQuery();}});
+
+/* ===================== CONTROLES ===================== */
+$("bClasses").addEventListener("click",function(){
+  showClasses=!showClasses;this.setAttribute("aria-pressed",String(showClasses));
+  $("lgCls").hidden=!showClasses;$("lgType").hidden=!showClasses;
+  document.querySelector(".legend").classList.toggle("tree",showClasses);
+  if(selected&&!showClasses&&selected.indexOf("cls:")===0)selected=null;
+  queryHits=null;layoutGraph();renderNode();
+  $("hint").textContent=showClasses?"Mesmo TTL, organizado pelo que cada coisa é. Clique numa classe.":"Arraste para mover, role para zoom, clique num círculo";
+});
+$("bShake").addEventListener("click",function(){
+  if(showClasses)return;
+  N.forEach(function(n){n.fx=n.fy=null;n.x=NaN;});seed();fitPending=true;kick(1);
+});
+$("bFit").addEventListener("click",function(){fit();});
+
+/* ===================== CARGA ===================== */
+var docN=0;
+function load(text,isSample){
+  var errBox=$("err");
+  try{
+    var d=parseTurtle(text);
+    if(!d.triples.length)throw new Error("nenhuma tripla encontrada");
+    d.lines=text.replace(/\r\n?/g,"\n").split("\n");
+    d.isSample=isSample;d.id="d"+(++docN);
+    DOC=d;G=build(d);
+    if(!G.nodes.length)throw new Error("nenhuma entidade com rdf:type ou relação Brick encontrada");
+    errBox.hidden=true;
+  }catch(e){
+    errBox.textContent="Não consegui ler o TTL: "+e.message;errBox.hidden=false;
+    setTimeout(function(){errBox.hidden=true;},7000);
+    return;
+  }
+  buildStore();
+  savedPos={};
+  selected=null;queryHits=null;byId={};fitPending=true;
+  $("pasteBox").hidden=true;
+  layoutGraph();renderNode();renderSrc();
+  $("qres").textContent="";$("qmsg").textContent="";
+}
+load($("sample").textContent,true);
+})();
+</script>
+</body>
+</html>
