@@ -7,6 +7,10 @@ Este repositório é uma reconstrução didática, com **dados sintéticos**, de
 padronizar dados de automação predial (BMS) de várias edificações comerciais com integradores diferentes. O
 objetivo é que qualquer pessoa consiga entender, rodar e questionar as decisões de modelagem.
 
+**Quer estruturar o seu próprio TTL?** Comece pelo **[guia de modelagem](docs/MODELAGEM.md)**: perguntas antes dos
+pontos, a receita passo a passo, uma tabela de classes comuns de uma CAG e os antipadrões. As lições valem também
+fora de edificações.
+
 ---
 
 ## O problema
@@ -22,7 +26,7 @@ Separar três coisas que costumam vir misturadas:
 | | Onde mora | Exemplo |
 |---|---|---|
 | **O que o ponto é** | classe [Brick Schema](https://brickschema.org) no grafo (TTL) | `brick:Leaving_Chilled_Water_Temperature_Sensor` |
-| **Onde buscar** | endereço do ponto no BMS, atributo no grafo | `SHOPEX:NAE-01/N2-1.CH-01.LCHWT` |
+| **Onde buscar** | referência externa oficial do Brick (`ref:hasTimeseriesId`) | `SHOPEX:NAE-01/N2-1.CH-01.LCHWT` |
 | **O valor** | banco de séries temporais (15 min) | `6,8 °C` |
 
 Com isso, as métricas deixam de procurar pelo nome e perguntam pela classe, e a mesma consulta serve para
@@ -62,7 +66,7 @@ Dois catálogos curados por prédio (ativos e pontos) geram o TTL. O TTL nunca �
 catálogos, o que elimina ciclos e divergência entre as duas representações.
 
 **3. Classe inexistente é falha silenciosa, por isso a validação vem antes.**
-`ex:X a brick:Roof` é Turtle válido e o rdflib não reclama, mas a classe não existe no Brick (o nome certo é
+`ex:X a brick:Roof` (errado) é Turtle válido e o rdflib não reclama, mas a classe não existe no Brick (o nome certo é
 `brick:Rooftop`). O ponto nunca aparece numa consulta, e nada avisa. Aconteceu neste próprio material: a primeira
 versão do grafo interativo tinha duas classes inexistentes, e o validador do `demo.py` pegou as duas.
 
@@ -116,7 +120,9 @@ térmica que ela de fato entregou.
 
 ```bash
 pip install -r exemplo/requirements.txt
-python exemplo/demo.py        # baixa o Brick 1.3.0 oficial na primeira execução
+python exemplo/demo.py                          # baixa o Brick 1.3.0 oficial na primeira execução
+python exemplo/demo.py --ttl seu_modelo.ttl      # roda validação e prontidão no SEU modelo
+python exemplo/demo.py --checar-doc docs/MODELAGEM.md   # confere toda classe citada num texto
 ```
 
 Saída (resumida):
@@ -135,14 +141,26 @@ Saída (resumida):
   Potencia dos chillers -- pontos diretos OU de medidor dedicado  (2)
     ex:CH-01  ex:CH-01.KW
     ex:CH-02  ex:MED-CH-02.KW
+
+4. Prontidao: o modelo responde as perguntas de cada metrica?
+  Approach do evaporador
+    ex:CH-01   ok
+    ex:CH-02   falta: saturacao na succao (ext:Saturated_Suction_Temperature_Sensor)
+  kW/TR da planta (carga do anel + potencia de cada chiller que faz parte dela)
+    ex:CAG     ok (2 chillers)
 ```
+
+A parte 4 é a ideia central do [guia](docs/MODELAGEM.md): o modelo está pronto quando responde às perguntas das
+métricas, não quando todos os pontos foram catalogados. O que falta vira inventário de instrumentação, não um
+número inventado.
 
 ## Estrutura
 
 ```
+docs/MODELAGEM.md        guia de modelagem: receita, convenções, tabela de classes, antipadrões
 docs/index.html          grafo interativo (HTML único, sem dependências; publicado via GitHub Pages)
 exemplo/cag_exemplo.ttl  TTL sintético de uma CAG: 2 chillers, bombas, torre, medidor dedicado
-exemplo/demo.py          validação contra o Brick oficial + consultas SPARQL por classe
+exemplo/demo.py          validação contra o Brick oficial, consultas por classe e prontidão das métricas
 ```
 
 ## O que não está aqui

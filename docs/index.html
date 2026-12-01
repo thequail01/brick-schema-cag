@@ -162,7 +162,7 @@ pre.ttl{margin:4px 0 0;padding:8px 10px;background:var(--bg);border:1px solid va
   <header class="top">
     <div>
       <h1>Brick Schema em grafo: como o TTL de uma CAG se liga</h1>
-      <p>Cada círculo é uma entidade do TTL, cada linha uma relação Brick. As folhas são os pontos: guardam classe, unidade e FQR, e o valor vem do banco de séries.</p>
+      <p>Cada círculo é uma entidade do TTL, cada linha uma relação Brick. As folhas são os pontos: guardam classe, unidade e referência externa; o valor vem do banco de séries.</p>
     </div>
     <div class="tools">
       <button class="btn" id="bClasses" aria-pressed="false" title="Mostrar a taxonomia de classes Brick ligada às instâncias">Ver por classe</button>
@@ -244,6 +244,8 @@ pre.ttl{margin:4px 0 0;padding:8px 10px;background:var(--bg);border:1px solid va
 <script id="sample" type="text/plain">@prefix brick: <https://brickschema.org/schema/Brick#> .
 @prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix unit:  <http://qudt.org/vocab/unit/> .
+@prefix ref:   <https://brickschema.org/schema/Brick/ref#> .
+@prefix xsd:   <http://www.w3.org/2001/XMLSchema#> .
 @prefix ext:   <urn:exemplo:ext#> .
 @prefix ex:    <urn:shopping-exemplo#> .
 
@@ -256,6 +258,10 @@ ext:Saturated_Suction_Temperature_Sensor rdfs:subClassOf brick:Temperature_Senso
     rdfs:label "Temperatura de saturacao na succao" .
 ext:Saturated_Condensing_Temperature_Sensor rdfs:subClassOf brick:Temperature_Sensor ;
     rdfs:label "Temperatura de saturacao na condensacao" .
+# Decisao documentada: o Brick 1.3 tem brick:Capacity_Sensor, mas sem definicao.
+# Para "% da capacidade em uso" do chiller, preferimos uma classe explicita.
+ext:Percent_Capacity_Sensor rdfs:subClassOf brick:Sensor ;
+    rdfs:label "Percentual da capacidade em uso" .
 
 # Locais
 ex:Shopping a brick:Building ;
@@ -283,9 +289,9 @@ ex:BAG-02 a brick:Chilled_Water_Pump ; brick:feeds ex:CH-02 ;
     brick:hasPoint ex:BAG-02.STATUS .
 ex:CH-01 a brick:Chiller ; brick:feeds ex:TR-01 ;
     brick:hasPoint ex:CH-01.LCHWT, ex:CH-01.ECHWT, ex:CH-01.LCWT, ex:CH-01.ECWT,
-        ex:CH-01.KW, ex:CH-01.STATUS, ex:CH-01.ALM, ex:CH-01.SST, ex:CH-01.SCT .
+        ex:CH-01.KW, ex:CH-01.STATUS, ex:CH-01.ALM, ex:CH-01.SST, ex:CH-01.SCT, ex:CH-01.CAP .
 ex:CH-02 a brick:Chiller ; brick:feeds ex:TR-01 ;
-    brick:hasPoint ex:CH-02.LCHWT, ex:CH-02.ECHWT, ex:CH-02.STATUS .
+    brick:hasPoint ex:CH-02.LCHWT, ex:CH-02.ECHWT, ex:CH-02.STATUS, ex:CH-02.CAP .
 ex:TR-01 a brick:Cooling_Tower ; brick:feeds ex:BAC-01 ;
     brick:hasPoint ex:TR-01.STATUS, ex:TR-01.FREQ .
 ex:BAC-01 a brick:Condenser_Water_Pump ; brick:feeds ex:CH-01, ex:CH-02 ;
@@ -298,34 +304,36 @@ ex:MED-CH-02 a brick:Electrical_Meter ;
     brick:meters ex:CH-02 ;
     brick:hasPoint ex:MED-CH-02.KW .
 
-# Pontos (folhas): classe, unidade e endereco no BMS. O valor NAO mora aqui:
-# o endereco diz onde buscar a serie; o banco de series guarda os numeros.
-ex:CH-01.LCHWT a brick:Leaving_Chilled_Water_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/N2-1.CH-01.LCHWT" .
-ex:CH-01.ECHWT a brick:Entering_Chilled_Water_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/N2-1.CH-01.ECHWT" .
-ex:CH-01.LCWT  a brick:Leaving_Condenser_Water_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/N2-1.CH-01.LCWT" .
-ex:CH-01.ECWT  a brick:Entering_Condenser_Water_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/N2-1.CH-01.ECWT" .
-ex:CH-01.KW    a brick:Electric_Power_Sensor ; brick:hasUnit unit:KiloW ; ext:fqr "SHOPEX:NAE-01/N2-1.CH-01.KW" .
-ex:CH-01.STATUS a brick:Run_Status ; ext:fqr "SHOPEX:NAE-01/N2-1.CH-01.STATUS" .
-ex:CH-01.ALM   a brick:Alarm ; ext:fqr "SHOPEX:NAE-01/N2-1.CH-01.ALM" .
-ex:CH-01.SST   a ext:Saturated_Suction_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/N2-1.CH-01.SST" .
-ex:CH-01.SCT   a ext:Saturated_Condensing_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/N2-1.CH-01.SCT" .
-ex:CH-02.LCHWT a brick:Leaving_Chilled_Water_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/N2-2.CH-02.LCHWT" .
-ex:CH-02.ECHWT a brick:Entering_Chilled_Water_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/N2-2.CH-02.ECHWT" .
-ex:CH-02.STATUS a brick:Run_Status ; ext:fqr "SHOPEX:NAE-01/N2-2.CH-02.STATUS" .
-ex:MED-CH-02.KW a brick:Electric_Power_Sensor ; brick:hasUnit unit:KiloW ; ext:fqr "SHOPEX:NAE-01/FC-4.MED-CH-02.KW" .
-ex:BAG-01.STATUS a brick:Run_Status ; ext:fqr "SHOPEX:NAE-01/FC-1.BAG-01.STATUS" .
-ex:BAG-01.FREQ a brick:Frequency_Sensor ; brick:hasUnit unit:HZ ; ext:fqr "SHOPEX:NAE-01/FC-1.BAG-01.FREQ" .
-ex:BAG-02.STATUS a brick:Run_Status ; ext:fqr "SHOPEX:NAE-01/FC-1.BAG-02.STATUS" .
-ex:BAC-01.STATUS a brick:Run_Status ; ext:fqr "SHOPEX:NAE-01/FC-1.BAC-01.STATUS" .
-ex:TR-01.STATUS a brick:Run_Status ; ext:fqr "SHOPEX:NAE-01/FC-2.TR-01.STATUS" .
-ex:TR-01.FREQ  a brick:Frequency_Sensor ; brick:hasUnit unit:HZ ; ext:fqr "SHOPEX:NAE-01/FC-2.TR-01.FREQ" .
-ex:CAG.TAG_SUP a brick:Chilled_Water_Supply_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/FC-1.CAG.TAG_SUP" .
-ex:CAG.TAG_RET a brick:Chilled_Water_Return_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/FC-1.CAG.TAG_RET" .
-ex:CAG.VAZAO   a brick:Chilled_Water_Flow_Sensor ; brick:hasUnit unit:M3-PER-HR ; ext:fqr "SHOPEX:NAE-01/FC-1.CAG.VAZAO" .
-ex:CAG.DP      a brick:Chilled_Water_Differential_Pressure_Sensor ; brick:hasUnit unit:BAR ; ext:fqr "SHOPEX:NAE-01/FC-1.CAG.DP" .
-ex:CAG.SP_TAG  a brick:Supply_Chilled_Water_Temperature_Setpoint ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/FC-1.CAG.SP_TAG" .
-ex:Shopping.OAT a brick:Outside_Air_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ext:fqr "SHOPEX:NAE-01/FC-3.OAT" .
-ex:Shopping.OAH a brick:Outside_Air_Humidity_Sensor ; brick:hasUnit unit:PERCENT_RH ; ext:fqr "SHOPEX:NAE-01/FC-3.OAH" .
+# Pontos (folhas): classe, unidade e referencia externa. O valor NAO mora aqui:
+# ref:hasExternalReference (vocabulario oficial do Brick) diz onde buscar a serie.
+ex:CH-01.LCHWT a brick:Leaving_Chilled_Water_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ref:hasExternalReference [ a ref:TimeseriesReference ; ref:hasTimeseriesId "SHOPEX:NAE-01/N2-1.CH-01.LCHWT" ; ref:storedAt "urn:exemplo:banco-series"^^xsd:anyURI ] .
+ex:CH-01.ECHWT a brick:Entering_Chilled_Water_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ref:hasExternalReference [ a ref:TimeseriesReference ; ref:hasTimeseriesId "SHOPEX:NAE-01/N2-1.CH-01.ECHWT" ; ref:storedAt "urn:exemplo:banco-series"^^xsd:anyURI ] .
+ex:CH-01.LCWT  a brick:Leaving_Condenser_Water_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ref:hasExternalReference [ a ref:TimeseriesReference ; ref:hasTimeseriesId "SHOPEX:NAE-01/N2-1.CH-01.LCWT" ; ref:storedAt "urn:exemplo:banco-series"^^xsd:anyURI ] .
+ex:CH-01.ECWT  a brick:Entering_Condenser_Water_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ref:hasExternalReference [ a ref:TimeseriesReference ; ref:hasTimeseriesId "SHOPEX:NAE-01/N2-1.CH-01.ECWT" ; ref:storedAt "urn:exemplo:banco-series"^^xsd:anyURI ] .
+ex:CH-01.KW    a brick:Electric_Power_Sensor ; brick:hasUnit unit:KiloW ; ref:hasExternalReference [ a ref:TimeseriesReference ; ref:hasTimeseriesId "SHOPEX:NAE-01/N2-1.CH-01.KW" ; ref:storedAt "urn:exemplo:banco-series"^^xsd:anyURI ] .
+ex:CH-01.STATUS a brick:Run_Status ; ref:hasExternalReference [ a ref:TimeseriesReference ; ref:hasTimeseriesId "SHOPEX:NAE-01/N2-1.CH-01.STATUS" ; ref:storedAt "urn:exemplo:banco-series"^^xsd:anyURI ] .
+ex:CH-01.ALM   a brick:Alarm ; ref:hasExternalReference [ a ref:TimeseriesReference ; ref:hasTimeseriesId "SHOPEX:NAE-01/N2-1.CH-01.ALM" ; ref:storedAt "urn:exemplo:banco-series"^^xsd:anyURI ] .
+ex:CH-01.SST   a ext:Saturated_Suction_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ref:hasExternalReference [ a ref:TimeseriesReference ; ref:hasTimeseriesId "SHOPEX:NAE-01/N2-1.CH-01.SST" ; ref:storedAt "urn:exemplo:banco-series"^^xsd:anyURI ] .
+ex:CH-01.SCT   a ext:Saturated_Condensing_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ref:hasExternalReference [ a ref:TimeseriesReference ; ref:hasTimeseriesId "SHOPEX:NAE-01/N2-1.CH-01.SCT" ; ref:storedAt "urn:exemplo:banco-series"^^xsd:anyURI ] .
+ex:CH-01.CAP   a ext:Percent_Capacity_Sensor ; brick:hasUnit unit:PERCENT ; ref:hasExternalReference [ a ref:TimeseriesReference ; ref:hasTimeseriesId "SHOPEX:NAE-01/N2-1.CH-01.CAP" ; ref:storedAt "urn:exemplo:banco-series"^^xsd:anyURI ] .
+ex:CH-02.LCHWT a brick:Leaving_Chilled_Water_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ref:hasExternalReference [ a ref:TimeseriesReference ; ref:hasTimeseriesId "SHOPEX:NAE-01/N2-2.CH-02.LCHWT" ; ref:storedAt "urn:exemplo:banco-series"^^xsd:anyURI ] .
+ex:CH-02.ECHWT a brick:Entering_Chilled_Water_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ref:hasExternalReference [ a ref:TimeseriesReference ; ref:hasTimeseriesId "SHOPEX:NAE-01/N2-2.CH-02.ECHWT" ; ref:storedAt "urn:exemplo:banco-series"^^xsd:anyURI ] .
+ex:CH-02.CAP   a ext:Percent_Capacity_Sensor ; brick:hasUnit unit:PERCENT ; ref:hasExternalReference [ a ref:TimeseriesReference ; ref:hasTimeseriesId "SHOPEX:NAE-01/N2-2.CH-02.CAP" ; ref:storedAt "urn:exemplo:banco-series"^^xsd:anyURI ] .
+ex:CH-02.STATUS a brick:Run_Status ; ref:hasExternalReference [ a ref:TimeseriesReference ; ref:hasTimeseriesId "SHOPEX:NAE-01/N2-2.CH-02.STATUS" ; ref:storedAt "urn:exemplo:banco-series"^^xsd:anyURI ] .
+ex:MED-CH-02.KW a brick:Electric_Power_Sensor ; brick:hasUnit unit:KiloW ; ref:hasExternalReference [ a ref:TimeseriesReference ; ref:hasTimeseriesId "SHOPEX:NAE-01/FC-4.MED-CH-02.KW" ; ref:storedAt "urn:exemplo:banco-series"^^xsd:anyURI ] .
+ex:BAG-01.STATUS a brick:Run_Status ; ref:hasExternalReference [ a ref:TimeseriesReference ; ref:hasTimeseriesId "SHOPEX:NAE-01/FC-1.BAG-01.STATUS" ; ref:storedAt "urn:exemplo:banco-series"^^xsd:anyURI ] .
+ex:BAG-01.FREQ a brick:Frequency_Sensor ; brick:hasUnit unit:HZ ; ref:hasExternalReference [ a ref:TimeseriesReference ; ref:hasTimeseriesId "SHOPEX:NAE-01/FC-1.BAG-01.FREQ" ; ref:storedAt "urn:exemplo:banco-series"^^xsd:anyURI ] .
+ex:BAG-02.STATUS a brick:Run_Status ; ref:hasExternalReference [ a ref:TimeseriesReference ; ref:hasTimeseriesId "SHOPEX:NAE-01/FC-1.BAG-02.STATUS" ; ref:storedAt "urn:exemplo:banco-series"^^xsd:anyURI ] .
+ex:BAC-01.STATUS a brick:Run_Status ; ref:hasExternalReference [ a ref:TimeseriesReference ; ref:hasTimeseriesId "SHOPEX:NAE-01/FC-1.BAC-01.STATUS" ; ref:storedAt "urn:exemplo:banco-series"^^xsd:anyURI ] .
+ex:TR-01.STATUS a brick:Run_Status ; ref:hasExternalReference [ a ref:TimeseriesReference ; ref:hasTimeseriesId "SHOPEX:NAE-01/FC-2.TR-01.STATUS" ; ref:storedAt "urn:exemplo:banco-series"^^xsd:anyURI ] .
+ex:TR-01.FREQ  a brick:Frequency_Sensor ; brick:hasUnit unit:HZ ; ref:hasExternalReference [ a ref:TimeseriesReference ; ref:hasTimeseriesId "SHOPEX:NAE-01/FC-2.TR-01.FREQ" ; ref:storedAt "urn:exemplo:banco-series"^^xsd:anyURI ] .
+ex:CAG.TAG_SUP a brick:Chilled_Water_Supply_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ref:hasExternalReference [ a ref:TimeseriesReference ; ref:hasTimeseriesId "SHOPEX:NAE-01/FC-1.CAG.TAG_SUP" ; ref:storedAt "urn:exemplo:banco-series"^^xsd:anyURI ] .
+ex:CAG.TAG_RET a brick:Chilled_Water_Return_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ref:hasExternalReference [ a ref:TimeseriesReference ; ref:hasTimeseriesId "SHOPEX:NAE-01/FC-1.CAG.TAG_RET" ; ref:storedAt "urn:exemplo:banco-series"^^xsd:anyURI ] .
+ex:CAG.VAZAO   a brick:Chilled_Water_Flow_Sensor ; brick:hasUnit unit:M3-PER-HR ; ref:hasExternalReference [ a ref:TimeseriesReference ; ref:hasTimeseriesId "SHOPEX:NAE-01/FC-1.CAG.VAZAO" ; ref:storedAt "urn:exemplo:banco-series"^^xsd:anyURI ] .
+ex:CAG.DP      a brick:Chilled_Water_Differential_Pressure_Sensor ; brick:hasUnit unit:BAR ; ref:hasExternalReference [ a ref:TimeseriesReference ; ref:hasTimeseriesId "SHOPEX:NAE-01/FC-1.CAG.DP" ; ref:storedAt "urn:exemplo:banco-series"^^xsd:anyURI ] .
+ex:CAG.SP_TAG  a brick:Supply_Chilled_Water_Temperature_Setpoint ; brick:hasUnit unit:DEG_C ; ref:hasExternalReference [ a ref:TimeseriesReference ; ref:hasTimeseriesId "SHOPEX:NAE-01/FC-1.CAG.SP_TAG" ; ref:storedAt "urn:exemplo:banco-series"^^xsd:anyURI ] .
+ex:Shopping.OAT a brick:Outside_Air_Temperature_Sensor ; brick:hasUnit unit:DEG_C ; ref:hasExternalReference [ a ref:TimeseriesReference ; ref:hasTimeseriesId "SHOPEX:NAE-01/FC-3.OAT" ; ref:storedAt "urn:exemplo:banco-series"^^xsd:anyURI ] .
+ex:Shopping.OAH a brick:Outside_Air_Humidity_Sensor ; brick:hasUnit unit:PERCENT_RH ; ref:hasExternalReference [ a ref:TimeseriesReference ; ref:hasTimeseriesId "SHOPEX:NAE-01/FC-3.OAH" ; ref:storedAt "urn:exemplo:banco-series"^^xsd:anyURI ] .
 </script>
 
 <script>
@@ -387,7 +395,7 @@ var REL_PT_INV={part:"é parte de",meters:"é medido por",feeds:"é alimentado p
 /* valores ilustrativos para o exemplo (no sistema real vêm do banco de séries) */
 var SAMPLE_VALUES={
  "CH-01.LCHWT":"6,8","CH-01.ECHWT":"11,9","CH-01.LCWT":"34,6","CH-01.ECWT":"29,8","CH-01.KW":"312","CH-01.STATUS":"ligado",
- "CH-01.ALM":"normal","CH-01.SST":"4,1","CH-01.SCT":"36,2","CH-02.LCHWT":"7,1","CH-02.ECHWT":"12,2","MED-CH-02.KW":"298",
+ "CH-01.ALM":"normal","CH-01.SST":"4,1","CH-01.SCT":"36,2","CH-01.CAP":"85","CH-02.CAP":"72","CH-02.LCHWT":"7,1","CH-02.ECHWT":"12,2","MED-CH-02.KW":"298",
  "CH-02.STATUS":"ligado","BAG-01.STATUS":"ligado","BAG-01.FREQ":"52,0","BAG-02.STATUS":"ligado","BAC-01.STATUS":"ligado",
  "TR-01.STATUS":"ligado","TR-01.FREQ":"44,5","CAG.TAG_SUP":"6,9","CAG.TAG_RET":"12,0","CAG.VAZAO":"412","CAG.DP":"1,8",
  "CAG.SP_TAG":"7,0","Shopping.OAT":"29,4","Shopping.OAH":"68"
@@ -913,7 +921,14 @@ function unitOf(n){
   return null;
 }
 function fqrOf(n){
-  for(var i=0;i<n.attrs.length;i++){var p=localName(n.attrs[i][0]).toLowerCase();if(/fqr|externalreference|timeseriesid/.test(p)&&n.attrs[i][1].t==="lit")return n.attrs[i][1].v;}
+  for(var i=0;i<n.attrs.length;i++){
+    var p=localName(n.attrs[i][0]).toLowerCase(),o=n.attrs[i][1];
+    if(/fqr|externalreference|timeseriesid/.test(p)&&o.t==="lit")return o.v;
+    if(p==="hasexternalreference"&&o.t==="bn"){
+      var ps=G.bnProps[o.v]||[];
+      for(var j=0;j<ps.length;j++){if(localName(ps[j][0])==="hasTimeseriesId"&&ps[j][1].t==="lit")return ps[j][1].v;}
+    }
+  }
   return null;
 }
 var KIND_PT={location:"Local",system:"Sistema",equipment:"Equipamento",point:"Ponto (folha)",class:"Classe Brick",other:"Entidade"};
@@ -926,7 +941,7 @@ function intro(){
   '<li><strong>Pontos</strong> são as folhas. Cada um tem uma classe Brick, uma unidade e o endereço no BMS. O TTL não guarda o número: guarda <em>o que é</em> e <em>onde buscar</em>.</li>'+
   '<li>Ligue <strong>Ver por classe</strong> para ver a segunda árvore: o mesmo TTL organizado pela taxonomia do Brick. É por ela que uma regra escrita para <code>Temperature_Sensor</code> pega também os sensores de água gelada e os de saturação da extensão própria.</li>'+
   '</ol>'+
-  '<p class="note">Clique em qualquer círculo para ver as triplas que o definem. Na aba Consulta, rode as perguntas que as rotinas de métricas fazem ao TTL.</p><p class="note">Exemplo sintético, sem dados reais. Todas as classes foram conferidas contra o Brick 1.3.0 oficial.</p><p class="note">Brick Schema © 2016 Brick Development Team, licença <a href="https://github.com/BrickSchema/Brick/blob/v1.3.0/LICENSE" target="_blank" rel="noopener" style="color:inherit">BSD-3-Clause</a>. Unidades: QUDT (CC BY 4.0). Este exemplo não é endossado pelos autores do Brick.</p>'+
+  '<p class="note">Clique em qualquer círculo para ver as triplas que o definem. Na aba Consulta, rode as perguntas que as rotinas de métricas fazem ao TTL.</p><p class="note">Exemplo sintético, sem dados reais. Todas as classes foram conferidas contra o Brick 1.3.0 oficial.</p><p class="note">Quer estruturar o seu? Veja o <a href="https://github.com/thequail01/brick-schema-cag/blob/main/docs/MODELAGEM.md" target="_blank" rel="noopener" style="color:inherit;font-weight:600">guia de modelagem</a>: perguntas antes dos pontos, tabela de classes de uma CAG e antipadrões.</p><p class="note">Brick Schema © 2016 Brick Development Team, licença <a href="https://github.com/BrickSchema/Brick/blob/v1.3.0/LICENSE" target="_blank" rel="noopener" style="color:inherit">BSD-3-Clause</a>. Unidades: QUDT (CC BY 4.0). Este exemplo não é endossado pelos autores do Brick.</p>'+
   '<h3>Neste TTL</h3>'+summary();
 }
 function summary(){
@@ -956,7 +971,7 @@ function renderNode(){
     var v=pointValue(n),f=fqrOf(n);
     if(v)h+='<h3>Valor de exemplo</h3><div class="valbig">'+esc(v)+'<small>ilustrativo</small></div>'+
       '<p class="note">No sistema real esse número não está no TTL. A extração usa o endereço para puxar a série pela API do BMS e grava num banco de séries; o TTL só diz o que o ponto é e onde buscá-lo.</p>';
-    if(f)h+='<h3>Endereço no BMS</h3><p class="uri">'+esc(f)+'</p>';
+    if(f)h+='<h3>Onde buscar a série (ref:hasTimeseriesId)</h3><p class="uri">'+esc(f)+'</p>';
   }
   if(n.types.length){
     h+='<h3>Classe e hierarquia</h3>';
@@ -1043,7 +1058,9 @@ var PRESETS=[
  {t:"Pontos de potência de cada equipamento da CAG",d:"Combina hasPart com hasPoint: entra na CAG, desce para os equipamentos e pega o kW de cada um. Repare: o CH-02 não aparece. O kW dele é ponto do medidor dedicado (próxima consulta).",
   q:"SELECT ?equip ?ponto WHERE {\n  ex:CAG brick:hasPart ?equip .\n  ?equip brick:hasPoint ?ponto .\n  ?ponto a/rdfs:subClassOf* brick:Power_Sensor .\n}"},
  {t:"Potência por medidor dedicado (brick:meters)",d:"O medidor é um equipamento próprio que mede o chiller. Somar os donos (equipamento + medidores dele) é o que faz o CH-02 voltar à conta.",
-  q:"SELECT ?equip ?medidor ?ponto WHERE {\n  ?medidor brick:meters ?equip .\n  ?medidor brick:hasPoint ?ponto .\n  ?ponto a/rdfs:subClassOf* brick:Power_Sensor .\n}"}
+  q:"SELECT ?equip ?medidor ?ponto WHERE {\n  ?medidor brick:meters ?equip .\n  ?medidor brick:hasPoint ?ponto .\n  ?ponto a/rdfs:subClassOf* brick:Power_Sensor .\n}"},
+ {t:"Onde buscar a série de cada ponto (ref:)",d:"O valor não mora no grafo. A referência externa oficial do Brick diz qual série buscar e em que banco.",
+  q:"SELECT ?ponto ?serie WHERE {\n  ?ponto ref:hasExternalReference/ref:hasTimeseriesId ?serie .\n}"}
 ];
 var qsel=$("qsel");
 PRESETS.forEach(function(p,i){var o=document.createElement("option");o.value=i;o.textContent=p.t;qsel.appendChild(o);});

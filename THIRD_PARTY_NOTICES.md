@@ -7,7 +7,7 @@ endossem este trabalho.
 ## Brick Schema 1.3.0
 
 - **Onde aparece:** o recorte da hierarquia de classes em `docs/index.html` (variável `HIER`) é derivado do Brick
-  Schema 1.3.0, assim como os nomes de classes e relações usados em `exemplo/cag_exemplo.ttl`, `exemplo/demo.py` e
+  Schema 1.3.0, assim como os nomes de classes e relações usados em `exemplo/cag_exemplo.ttl`, `exemplo/demo.py`, `docs/MODELAGEM.md` e
   `docs/index.html`.
 - **O que não é redistribuído:** o arquivo `Brick.ttl` não faz parte deste repositório. O `demo.py` baixa o arquivo
   do release oficial: <https://github.com/BrickSchema/Brick/releases/tag/v1.3.0>.
