@@ -162,5 +162,7 @@ IA de programação (Claude Code), com a decisão semântica sempre revisada por
 
 ## Licença
 
-[MIT](LICENSE) © 2026 João Cavalcanti. Pode usar e adaptar, mantendo o aviso de autoria. O material é fornecido como
+[MIT](LICENSE) © 2026 João Cavalcanti, para o conteúdo próprio deste repositório. Pode usar e adaptar, mantendo o
+aviso de autoria. O Brick Schema (BSD-3-Clause) e o QUDT (CC BY 4.0) seguem sob as licenças originais: ver
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). O material é fornecido como
 está, sem garantia: é didático e não substitui projeto ou comissionamento de um sistema real.

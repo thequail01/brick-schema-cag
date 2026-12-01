@@ -344,7 +344,9 @@ var NS={
 };
 var RDF_TYPE=NS.rdf+"type",SUBCLASS=NS.rdfs+"subClassOf",LABEL=NS.rdfs+"label",B=NS.brick;
 
-/* recorte da hierarquia do Brick 1.3: filho -> pai */
+/* recorte da hierarquia do Brick 1.3: filho -> pai
+   Derivado do Brick Schema 1.3.0 - Copyright (c) 2016, Brick Development Team.
+   Licenca BSD-3-Clause: https://github.com/BrickSchema/Brick/blob/v1.3.0/LICENSE */
 var HIER={
  Point:null,Sensor:"Point",Setpoint:"Point",Status:"Point",Alarm:"Point",Command:"Point",Parameter:"Point",
  Temperature_Sensor:"Sensor",Water_Temperature_Sensor:"Temperature_Sensor",Air_Temperature_Sensor:"Temperature_Sensor",
@@ -924,7 +926,7 @@ function intro(){
   '<li><strong>Pontos</strong> são as folhas. Cada um tem uma classe Brick, uma unidade e o endereço no BMS. O TTL não guarda o número: guarda <em>o que é</em> e <em>onde buscar</em>.</li>'+
   '<li>Ligue <strong>Ver por classe</strong> para ver a segunda árvore: o mesmo TTL organizado pela taxonomia do Brick. É por ela que uma regra escrita para <code>Temperature_Sensor</code> pega também os sensores de água gelada e os de saturação da extensão própria.</li>'+
   '</ol>'+
-  '<p class="note">Clique em qualquer círculo para ver as triplas que o definem. Na aba Consulta, rode as perguntas que as rotinas de métricas fazem ao TTL.</p><p class="note">Exemplo sintético, sem dados reais. Todas as classes foram conferidas contra o Brick 1.3.0 oficial.</p>'+
+  '<p class="note">Clique em qualquer círculo para ver as triplas que o definem. Na aba Consulta, rode as perguntas que as rotinas de métricas fazem ao TTL.</p><p class="note">Exemplo sintético, sem dados reais. Todas as classes foram conferidas contra o Brick 1.3.0 oficial.</p><p class="note">Brick Schema © 2016 Brick Development Team, licença <a href="https://github.com/BrickSchema/Brick/blob/v1.3.0/LICENSE" target="_blank" rel="noopener" style="color:inherit">BSD-3-Clause</a>. Unidades: QUDT (CC BY 4.0). Este exemplo não é endossado pelos autores do Brick.</p>'+
   '<h3>Neste TTL</h3>'+summary();
 }
 function summary(){
