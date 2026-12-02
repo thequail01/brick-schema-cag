@@ -19,6 +19,9 @@ ext:Saturated_Condensing_Temperature_Sensor rdfs:subClassOf brick:Temperature_Se
 # Para "% da capacidade em uso" do chiller, preferimos uma classe explicita.
 ext:Percent_Capacity_Sensor rdfs:subClassOf brick:Sensor ;
     rdfs:label "Percentual da capacidade em uso" .
+# O Brick 1.3 tem brick:Condenser, mas nao tem Evaporator.
+ext:Evaporator rdfs:subClassOf brick:Heat_Exchanger ;
+    rdfs:label "Evaporador (lado da agua gelada do chiller)" .
 
 # Locais
 ex:Shopping a brick:Building ;
@@ -37,21 +40,34 @@ ex:CAG a brick:Chilled_Water_System ;
     brick:hasPoint ex:CAG.TAG_SUP, ex:CAG.TAG_RET, ex:CAG.VAZAO, ex:CAG.DP, ex:CAG.SP_TAG .
 ex:SAC a brick:Condenser_Water_System ;
     rdfs:label "Agua de condensacao" ;
-    brick:hasPart ex:TR-01, ex:BAC-01 .
+    brick:hasPart ex:TR-01, ex:BAC-01, ex:CH-01-COND, ex:CH-02-COND .
 
-# Equipamentos e quem alimenta quem
-ex:BAG-01 a brick:Chilled_Water_Pump ; brick:feeds ex:CH-01 ;
+# Equipamentos e quem alimenta quem.
+# brick:feeds diz que "algum meio passa", mas nao diz QUAL. O chiller tem dois
+# circuitos de agua separados, entao e modelado em duas partes: sem isso, um
+# feeds+ entraria pela agua gelada e sairia na torre de resfriamento.
+#
+# Circuito de agua gelada (primario): bomba -> evaporador -> carga do predio -> bomba
+ex:BAG-01 a brick:Chilled_Water_Pump ; brick:feeds ex:CH-01-EVAP ;
     brick:hasPoint ex:BAG-01.STATUS, ex:BAG-01.FREQ .
-ex:BAG-02 a brick:Chilled_Water_Pump ; brick:feeds ex:CH-02 ;
+ex:BAG-02 a brick:Chilled_Water_Pump ; brick:feeds ex:CH-02-EVAP ;
     brick:hasPoint ex:BAG-02.STATUS .
-ex:CH-01 a brick:Chiller ; brick:feeds ex:TR-01 ;
+ex:CH-01 a brick:Chiller ; brick:hasPart ex:CH-01-EVAP, ex:CH-01-COND ;
     brick:hasPoint ex:CH-01.LCHWT, ex:CH-01.ECHWT, ex:CH-01.LCWT, ex:CH-01.ECWT,
         ex:CH-01.KW, ex:CH-01.STATUS, ex:CH-01.ALM, ex:CH-01.SST, ex:CH-01.SCT, ex:CH-01.CAP .
-ex:CH-02 a brick:Chiller ; brick:feeds ex:TR-01 ;
+ex:CH-02 a brick:Chiller ; brick:hasPart ex:CH-02-EVAP, ex:CH-02-COND ;
     brick:hasPoint ex:CH-02.LCHWT, ex:CH-02.ECHWT, ex:CH-02.STATUS, ex:CH-02.CAP .
+ex:CH-01-EVAP a ext:Evaporator ; brick:feeds ex:AHU-01 .
+ex:CH-02-EVAP a ext:Evaporator ; brick:feeds ex:AHU-01 .
+ex:AHU-01 a brick:Air_Handling_Unit ; rdfs:label "Carga do predio (representativa)" ;
+    brick:feeds ex:BAG-01, ex:BAG-02 .
+
+# Circuito de condensacao: bomba -> condensador -> torre -> bomba
+ex:CH-01-COND a brick:Condenser ; brick:feeds ex:TR-01 .
+ex:CH-02-COND a brick:Condenser ; brick:feeds ex:TR-01 .
 ex:TR-01 a brick:Cooling_Tower ; brick:feeds ex:BAC-01 ;
     brick:hasPoint ex:TR-01.STATUS, ex:TR-01.FREQ .
-ex:BAC-01 a brick:Condenser_Water_Pump ; brick:feeds ex:CH-01, ex:CH-02 ;
+ex:BAC-01 a brick:Condenser_Water_Pump ; brick:feeds ex:CH-01-COND, ex:CH-02-COND ;
     brick:hasPoint ex:BAC-01.STATUS .
 
 # Medidor dedicado: o kW do CH-02 e ponto do MEDIDOR, nao do chiller.

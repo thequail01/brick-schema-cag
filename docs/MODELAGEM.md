@@ -69,10 +69,20 @@ Ligue os equipamentos pelo que eles fazem fisicamente: `brick:hasPart` (composi�
 água ou energia) e `brick:meters` (quem mede quem).
 
 ```turtle
-ex:BAG-01 a brick:Chilled_Water_Pump ; brick:feeds ex:CH-01 .
-ex:CH-01  a brick:Chiller ;            brick:feeds ex:TR-01 .
+ex:CH-01 a brick:Chiller ; brick:hasPart ex:CH-01-EVAP, ex:CH-01-COND .
+ex:CH-01-EVAP a ext:Evaporator .     # lado da água gelada
+ex:CH-01-COND a brick:Condenser .    # lado da água de condensação
+
+ex:BAG-01 brick:feeds ex:CH-01-EVAP .  ex:CH-01-EVAP brick:feeds ex:AHU-01 .   # água gelada
+ex:BAC-01 brick:feeds ex:CH-01-COND .  ex:CH-01-COND brick:feeds ex:TR-01 .    # condensação
+
 ex:MED-CH-02 a brick:Electrical_Meter ; brick:meters ex:CH-02 .
 ```
+
+**Por que o chiller tem duas partes:** ele está em dois circuitos de água que não se misturam. O `brick:feeds` diz
+que "algum fluido passa", mas não diz qual. Com o chiller como um nó só, a pergunta "o que a bomba de água gelada
+alimenta?" entraria pela água gelada e sairia na torre de resfriamento. Com evaporador e condensador separados, cada
+circuito fecha sobre si mesmo.
 
 O **medidor dedicado é um equipamento à parte**, e o kW medido é ponto dele, não do chiller. Quem procura só os
 pontos do chiller não acha a potência. A consulta precisa somar os donos: o equipamento e os medidores dele.
@@ -103,7 +113,8 @@ ex:CH-01.LCHWT a brick:Leaving_Chilled_Water_Temperature_Sensor ;
 
 - **Crie uma extensão no seu namespace, como subclasse de uma classe oficial.** O Brick 1.3 não tem temperatura de
   saturação de refrigerante, então ela entra como `ext:Saturated_Suction_Temperature_Sensor rdfs:subClassOf
-  brick:Temperature_Sensor`. Toda consulta por temperatura continua achando o ponto.
+  brick:Temperature_Sensor`. Toda consulta por temperatura continua achando o ponto. O mesmo vale para o evaporador:
+  `ext:Evaporator rdfs:subClassOf brick:Heat_Exchanger`.
 - **Nunca invente nome dentro de `brick:`.** É RDF válido, não dá erro e nunca aparece numa consulta.
 - **Mantenha um registro fechado das extensões.** Uma classe nova só passa pela validação se estiver na lista. Sem
   isso, cada pessoa cria a sua variação do mesmo conceito.
@@ -159,6 +170,8 @@ python exemplo/demo.py --ttl seu_modelo.ttl
 | frequência do inversor | `brick:Frequency_Sensor` | bomba, ventilador da torre | |
 | corrente | `brick:Load_Current_Sensor` | equipamento | |
 | medidor de energia | `brick:Electrical_Meter` | equipamento próprio | liga ao medido por `brick:meters` |
+| evaporador do chiller | `ext:Evaporator` | parte do chiller | o Brick 1.3 tem `brick:Condenser`, mas não tem evaporador |
+| condensador do chiller | `brick:Condenser` | parte do chiller | é ele, e não o chiller, que alimenta a torre |
 | % da capacidade em uso | `ext:Percent_Capacity_Sensor` | chiller | decisão documentada no Passo 4 |
 | saturação na sucção / condensação | `ext:Saturated_Suction_Temperature_Sensor` / `ext:Saturated_Condensing_Temperature_Sensor` | chiller | o Brick 1.3 não tem |
 | temperatura externa | `brick:Outside_Air_Temperature_Sensor` | prédio | se o BMS não mede, vem de API climática; registre a origem |
@@ -174,6 +187,8 @@ python exemplo/demo.py --ttl seu_modelo.ttl
 - **`Entering`/`Leaving` dependem de quem é o dono.** A água fria que sai da torre (`Leaving` na torre) é a que entra
   no condensador do chiller (`Entering` no chiller). O mesmo sensor atribuído ao dono errado inverte o sinal do
   approach.
+- **`feeds` não diz o fluido.** Equipamento que está em dois circuitos (chiller, trocador de calor) é modelado por
+  partes, uma por circuito. Senão, uma consulta em cadeia atravessa de um circuito para o outro.
 - **Locais também têm armadilhas.** Errado: `Roof` não existe; o certo é `brick:Rooftop`.
 
 ---

@@ -94,6 +94,12 @@ classe, nunca escolhida à parte. A média de um totalizador de energia é um n�
 - A ordem dos termos não é uniforme: água gelada é `Chilled_Water_Supply_Temperature_Sensor`, mas o setpoint é
   `Supply_Chilled_Water_Temperature_Setpoint`.
 
+**9. Equipamento em dois circuitos se modela por partes.**
+O `brick:feeds` diz que algum fluido passa, mas não diz qual. O chiller está no circuito de água gelada e no de
+condensação, então entra como evaporador + condensador. Com o chiller como um nó só, "o que a bomba de água gelada
+alimenta, em cadeia?" respondia "a torre de resfriamento", o que é fisicamente falso. O erro estava na primeira
+versão deste material e apareceu olhando o grafo, não lendo o TTL.
+
 ## Métricas: invariantes travadas antes da primeira fórmula
 
 1. **Razão de somas, nunca média de razões.** Eficiência (kW/TR) do período = Σ kWh ÷ Σ TR·h.

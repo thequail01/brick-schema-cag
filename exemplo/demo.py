@@ -134,8 +134,10 @@ CONSULTAS = [
        ?chiller a brick:Chiller ; brick:hasPoint ?ponto .
        ?ponto ref:hasExternalReference/ref:hasTimeseriesId ?id .
      } ORDER BY ?ponto LIMIT 4"""),
-    ("Tudo que a bomba BAG-01 alimenta, em cadeia", """
-     SELECT ?destino WHERE { ex:BAG-01 brick:feeds+ ?destino . }"""),
+    ("Tudo que a bomba BAG-01 alimenta, em cadeia (so circuito de agua gelada)", """
+     SELECT ?destino WHERE { ex:BAG-01 brick:feeds+ ?destino . } ORDER BY ?destino"""),
+    ("Tudo que a bomba BAC-01 alimenta, em cadeia (so circuito de condensacao)", """
+     SELECT ?destino WHERE { ex:BAC-01 brick:feeds+ ?destino . } ORDER BY ?destino"""),
 ]
 
 

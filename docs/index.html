@@ -262,6 +262,9 @@ ext:Saturated_Condensing_Temperature_Sensor rdfs:subClassOf brick:Temperature_Se
 # Para "% da capacidade em uso" do chiller, preferimos uma classe explicita.
 ext:Percent_Capacity_Sensor rdfs:subClassOf brick:Sensor ;
     rdfs:label "Percentual da capacidade em uso" .
+# O Brick 1.3 tem brick:Condenser, mas nao tem Evaporator.
+ext:Evaporator rdfs:subClassOf brick:Heat_Exchanger ;
+    rdfs:label "Evaporador (lado da agua gelada do chiller)" .
 
 # Locais
 ex:Shopping a brick:Building ;
@@ -280,21 +283,34 @@ ex:CAG a brick:Chilled_Water_System ;
     brick:hasPoint ex:CAG.TAG_SUP, ex:CAG.TAG_RET, ex:CAG.VAZAO, ex:CAG.DP, ex:CAG.SP_TAG .
 ex:SAC a brick:Condenser_Water_System ;
     rdfs:label "Agua de condensacao" ;
-    brick:hasPart ex:TR-01, ex:BAC-01 .
+    brick:hasPart ex:TR-01, ex:BAC-01, ex:CH-01-COND, ex:CH-02-COND .
 
-# Equipamentos e quem alimenta quem
-ex:BAG-01 a brick:Chilled_Water_Pump ; brick:feeds ex:CH-01 ;
+# Equipamentos e quem alimenta quem.
+# brick:feeds diz que "algum meio passa", mas nao diz QUAL. O chiller tem dois
+# circuitos de agua separados, entao e modelado em duas partes: sem isso, um
+# feeds+ entraria pela agua gelada e sairia na torre de resfriamento.
+#
+# Circuito de agua gelada (primario): bomba -> evaporador -> carga do predio -> bomba
+ex:BAG-01 a brick:Chilled_Water_Pump ; brick:feeds ex:CH-01-EVAP ;
     brick:hasPoint ex:BAG-01.STATUS, ex:BAG-01.FREQ .
-ex:BAG-02 a brick:Chilled_Water_Pump ; brick:feeds ex:CH-02 ;
+ex:BAG-02 a brick:Chilled_Water_Pump ; brick:feeds ex:CH-02-EVAP ;
     brick:hasPoint ex:BAG-02.STATUS .
-ex:CH-01 a brick:Chiller ; brick:feeds ex:TR-01 ;
+ex:CH-01 a brick:Chiller ; brick:hasPart ex:CH-01-EVAP, ex:CH-01-COND ;
     brick:hasPoint ex:CH-01.LCHWT, ex:CH-01.ECHWT, ex:CH-01.LCWT, ex:CH-01.ECWT,
         ex:CH-01.KW, ex:CH-01.STATUS, ex:CH-01.ALM, ex:CH-01.SST, ex:CH-01.SCT, ex:CH-01.CAP .
-ex:CH-02 a brick:Chiller ; brick:feeds ex:TR-01 ;
+ex:CH-02 a brick:Chiller ; brick:hasPart ex:CH-02-EVAP, ex:CH-02-COND ;
     brick:hasPoint ex:CH-02.LCHWT, ex:CH-02.ECHWT, ex:CH-02.STATUS, ex:CH-02.CAP .
+ex:CH-01-EVAP a ext:Evaporator ; brick:feeds ex:AHU-01 .
+ex:CH-02-EVAP a ext:Evaporator ; brick:feeds ex:AHU-01 .
+ex:AHU-01 a brick:Air_Handling_Unit ; rdfs:label "Carga do predio (representativa)" ;
+    brick:feeds ex:BAG-01, ex:BAG-02 .
+
+# Circuito de condensacao: bomba -> condensador -> torre -> bomba
+ex:CH-01-COND a brick:Condenser ; brick:feeds ex:TR-01 .
+ex:CH-02-COND a brick:Condenser ; brick:feeds ex:TR-01 .
 ex:TR-01 a brick:Cooling_Tower ; brick:feeds ex:BAC-01 ;
     brick:hasPoint ex:TR-01.STATUS, ex:TR-01.FREQ .
-ex:BAC-01 a brick:Condenser_Water_Pump ; brick:feeds ex:CH-01, ex:CH-02 ;
+ex:BAC-01 a brick:Condenser_Water_Pump ; brick:feeds ex:CH-01-COND, ex:CH-02-COND ;
     brick:hasPoint ex:BAC-01.STATUS .
 
 # Medidor dedicado: o kW do CH-02 e ponto do MEDIDOR, nao do chiller.
@@ -376,7 +392,7 @@ var HIER={
  Chilled_Water_Temperature_Setpoint:"Water_Temperature_Setpoint",Supply_Chilled_Water_Temperature_Setpoint:"Chilled_Water_Temperature_Setpoint",
  On_Off_Status:"Status",Run_Status:"Status",Fault_Status:"Status",Mode_Status:"Status",
  Equipment:null,HVAC_Equipment:"Equipment",Chiller:"HVAC_Equipment",Cooling_Tower:"HVAC_Equipment",
- Pump:"HVAC_Equipment",Meter:"Equipment",Electrical_Meter:"Meter",Water_Pump:"Pump",Chilled_Water_Pump:"Water_Pump",Condenser_Water_Pump:"Water_Pump",
+ Pump:"HVAC_Equipment",Meter:"Equipment",Electrical_Meter:"Meter",Heat_Exchanger:"HVAC_Equipment",Condenser:"HVAC_Equipment",Air_Handling_Unit:"HVAC_Equipment",Water_Pump:"Pump",Chilled_Water_Pump:"Water_Pump",Condenser_Water_Pump:"Water_Pump",
  Location:null,Building:"Location",Site:"Location",Floor:"Location",Space:"Location",Room:"Space",
  Mechanical_Room:"Room",Rooftop:"Floor",Zone:"Location",
  Collection:null,System:"Collection",Loop:"Collection",
@@ -937,7 +953,7 @@ function intro(){
   return '<h2>Como ler o grafo</h2>'+
   '<ol class="steps">'+
   '<li><strong>Locais</strong> (anel grosso) e <strong>sistemas</strong> (cheios) organizam o resto. Aqui, o prédio, a casa de máquinas, a CAG e a água de condensação.</li>'+
-  '<li><strong>Equipamentos</strong> (anel azul) se ligam por <em>tem parte</em> e <em>alimenta</em>. As setas azuis desenham o circuito: bomba alimenta chiller, chiller alimenta torre.</li>'+
+  '<li><strong>Equipamentos</strong> (anel azul) se ligam por <em>tem parte</em> e <em>alimenta</em>. As setas azuis desenham os dois circuitos. O chiller tem duas partes: pelo evaporador passa a água gelada, que vai ao prédio; pelo condensador passa a água de condensação, que vai à torre.</li>'+
   '<li><strong>Pontos</strong> são as folhas. Cada um tem uma classe Brick, uma unidade e o endereço no BMS. O TTL não guarda o número: guarda <em>o que é</em> e <em>onde buscar</em>.</li>'+
   '<li>Ligue <strong>Ver por classe</strong> para ver a segunda árvore: o mesmo TTL organizado pela taxonomia do Brick. É por ela que uma regra escrita para <code>Temperature_Sensor</code> pega também os sensores de água gelada e os de saturação da extensão própria.</li>'+
   '</ol>'+
@@ -1053,8 +1069,10 @@ var PRESETS=[
   q:"SELECT ?ponto ?classe WHERE {\n  ?ponto a ?classe .\n  ?classe rdfs:subClassOf* brick:Temperature_Sensor .\n}"},
  {t:"Pontos de status (viram registro de status)",d:"Tudo que descende de brick:Status. São os pontos que a extração registra como mudança de estado em vez de reamostrar.",
   q:"SELECT ?equip ?ponto WHERE {\n  ?equip brick:hasPoint ?ponto .\n  ?ponto a/rdfs:subClassOf* brick:Status .\n}"},
- {t:"O que a bomba BAG-01 alimenta, em cadeia",d:"O + segue brick:feeds quantas vezes for preciso: bomba, chiller, torre, bomba de condensação.",
+ {t:"O que a bomba BAG-01 alimenta, em cadeia",d:"O + segue brick:feeds quantas vezes for preciso. Fica no circuito de água gelada (evaporadores, carga do prédio, bombas) e nunca chega à torre, porque o chiller está modelado em duas partes.",
   q:"SELECT ?destino WHERE {\n  ex:BAG-01 brick:feeds+ ?destino .\n}"},
+ {t:"O que a bomba BAC-01 alimenta, em cadeia",d:"Mesma pergunta no outro circuito: condensadores, torre e a própria bomba. Os dois circuitos não se cruzam.",
+  q:"SELECT ?destino WHERE {\n  ex:BAC-01 brick:feeds+ ?destino .\n}"},
  {t:"Pontos de potência de cada equipamento da CAG",d:"Combina hasPart com hasPoint: entra na CAG, desce para os equipamentos e pega o kW de cada um. Repare: o CH-02 não aparece. O kW dele é ponto do medidor dedicado (próxima consulta).",
   q:"SELECT ?equip ?ponto WHERE {\n  ex:CAG brick:hasPart ?equip .\n  ?equip brick:hasPoint ?ponto .\n  ?ponto a/rdfs:subClassOf* brick:Power_Sensor .\n}"},
  {t:"Potência por medidor dedicado (brick:meters)",d:"O medidor é um equipamento próprio que mede o chiller. Somar os donos (equipamento + medidores dele) é o que faz o CH-02 voltar à conta.",
@@ -1193,6 +1211,7 @@ function runQuery(){
     msg.textContent=rows.length+(rows.length===1?" resultado":" resultados")+" em "+ms.toFixed(1)+" ms.";
     var hits={};
     rows.forEach(function(r){r.forEach(function(k){if(!k)return;if(byId[k])hits[k]=1;else if(byId["cls:"+k])hits["cls:"+k]=1;});});
+    if(rows.length)q.pats.forEach(function(pt){[pt.s,pt.o].forEach(function(x){if(x.k&&byId[x.k])hits[x.k]=1;});});
     queryHits=Object.keys(hits).length?hits:null;selected=null;paint();renderNode();
     if(rows.length){
       var h='<table class="res"><thead><tr>'+q.vars.map(function(v){return"<th>?"+esc(v)+"</th>";}).join("")+"</tr></thead><tbody>";
